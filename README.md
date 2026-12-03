@@ -10,6 +10,8 @@
 - **通信は一切しません。** 検出はすべてローカルの正規表現・チェックサム・小さな辞書で行います。
 - 元の値はダイアログに表示しません（種類と件数だけを出します）。
 
+> **ブラウザ版もあります。** claude.ai・chatgpt.com・gemini.google.com への貼り付け時に同じ検出をかける Chrome 拡張「fuseji-chrome」は [`packages/chrome`](packages/chrome/README.md) にあります。検出ロジックは [`packages/core`](packages/core/README.md) で共有しています。
+
 ## ダイアログ
 
 たとえば次のプロンプトを送ると：
@@ -250,17 +252,32 @@ fuseji は次の組み合わせを狙っています。
 
 ## 開発
 
+このリポジトリは npm workspaces のモノレポです。リポジトリ直下がそのまま Claude Code mod（プラグイン）になっています。
+
 ```
 hooks/
-  detect.ts          検出ロジック（ルール・正規化・チェックサム・マスク）。純粋関数のみ
-  detect.test.ts     検出ロジックの単体テスト
   register.ts        mod 本体（prompt.submit フック）
   register.test.ts   mod のテスト（ダイアログの各選択肢・キャンセル・fail-closed）
+  detect.ts          packages/core の再エクスポート
+packages/
+  core/              検出ロジック（ルール・正規化・チェックサム・マスク）。依存ゼロの純粋関数。Vitest でテスト
+  chrome/            Chrome 拡張（core をバンドル）。Playwright でテスト
 ```
+
+mod の確認：
 
 ```bash
 claude plugin validate .
+```
+
+```bash
 claude plugin test .
+```
+
+core と Chrome 拡張の確認（初回は `npm install`）：
+
+```bash
+npm test
 ```
 
 ## ライセンス

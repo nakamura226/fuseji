@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "fuseji（伏せ字）",
+  "short_name": "fuseji",
+  "version": "0.0.0",
+  "description": "AI チャットへの貼り付け時に、マイナンバー・電話番号・API キーなどを検出して伏せ字にするか確認します。外部送信なし。",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://claude.ai/*", "https://chatgpt.com/*", "https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'none'"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}

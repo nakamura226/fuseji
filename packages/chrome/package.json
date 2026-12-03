@@ -1,0 +1,19 @@
+{
+  "name": "@fuseji/chrome",
+  "version": "0.1.0",
+  "description": "貼り付け時に個人情報を検出して伏せ字にする Chrome 拡張",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:fixtures": "node scripts/build-fixtures.mjs",
+    "check:no-network": "node scripts/check-no-network.mjs",
+    "zip": "node scripts/build.mjs && cd dist && zip -qr ../fuseji-chrome.zip .",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node scripts/build.mjs && node scripts/check-no-network.mjs && node scripts/build-fixtures.mjs && playwright test --trace off"
+  },
+  "dependencies": {
+    "@fuseji/core": "0.1.0"
+  }
+}

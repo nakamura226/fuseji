@@ -1,16 +1,19 @@
-import { describe, expect, test } from 'claude-code/testing'
+import { describe, expect, test } from 'vitest'
 
 import {
   type Kind,
   buildAllowlist,
   detect,
   isValidMyNumber,
+  label,
   luhn,
   mask,
   normalize,
+  obscure,
+  previews,
   stripBypass,
   summarize,
-} from './detect'
+} from '../src/index'
 
 const kinds = (text: string, allow: readonly string[] = []): Kind[] =>
   detect(text, { allow: buildAllowlist(allow) }).map(f => f.kind)
@@ -253,5 +256,86 @@ describe('バイパス', () => {
     expect(stripBypass('[allow-pii] 090-1234-5678')).toBe('090-1234-5678')
     expect(stripBypass('  [allow-pii]本文')).toBe('本文')
     expect(stripBypass('本文 [allow-pii]')).toBe(null)
+  })
+})
+
+describe('ラベル・部分マスク', () => {
+  const text = '田中様（090-1234-5678）と佐藤さん（090-1234-5678 / 03-1111-2222）'
+
+  test('同じ値には同じラベルを振る', () => {
+    expect(label(detect(text)).map(f => f.label)).toEqual([
+      '[氏名_1]',
+      '[電話番号_1]',
+      '[氏名_2]',
+      '[電話番号_1]',
+      '[電話番号_2]',
+    ])
+  })
+
+  test('keep に入れたラベルは残し、他の番号はずらさない', () => {
+    const fs = detect(text)
+    expect(mask(text, fs, new Set(['[電話番号_1]', '[氏名_1]']))).toBe(
+      '田中様（090-1234-5678）と[氏名_2]さん（090-1234-5678 / [電話番号_2]）',
+    )
+  })
+
+  test('全部 keep なら元のまま', () => {
+    const fs = detect(text)
+    expect(mask(text, fs, new Set(label(fs).map(f => f.label)))).toBe(text)
+  })
+})
+
+describe('プレビュー', () => {
+  test('前後の文脈を付け、文脈中の他の検出箇所もラベルにする', () => {
+    const text = 'こんにちは。連絡先は 090-1234-5678 と taro@acme.co.jp です。よろしく'
+    const ps = previews(text, detect(text), 8)
+    expect(ps).toEqual([
+      { before: 'ちは。連絡先は ', label: '[電話番号_1]', after: ' と [メール_', clippedStart: true, clippedEnd: true },
+      { before: '番号_1] と ', label: '[メール_1]', after: ' です。よろしく', clippedStart: true, clippedEnd: false },
+    ])
+    for (const p of ps) {
+      const shown = p.before + p.label + p.after
+      expect(shown.includes('5678')).toBe(false)
+      expect(shown.includes('acme')).toBe(false)
+    }
+  })
+})
+
+describe('ぼかし表示', () => {
+  test('区切りは残し、中身の大半を伏せる', () => {
+    expect(obscure('phone', '090-1234-5678')).toBe('09•-••••-••78')
+    expect(obscure('name', '田中')).toBe('田•')
+    expect(obscure('email', 'taro@acme.co.jp')).toBe('ta••@••••.••.jp')
+  })
+
+  test('マイナンバー・カード・口座は末尾 2 桁だけ', () => {
+    expect(obscure('mynumber', '1234-5678-9018')).toBe('••••-••••-••18')
+    expect(obscure('card', '4111 1111 1111 1111')).toBe('•••• •••• •••• ••11')
+  })
+
+  test('秘密情報は先頭 4 文字だけ', () => {
+    const key = ['sk-', 'ant-', 'api03-', 'abcdefghijklmnopqrstuvwxyz'].join('')
+    const o = obscure('secret', key)
+    expect(o).toBe('sk-a••••…')
+    expect(o.includes('api03')).toBe(false)
+  })
+})
+
+describe('仕様の確認（拡張で使うケース）', () => {
+  test('マイナンバーは全角ハイフン区切りでも検出し、誤ったチェックディジットは無視する', () => {
+    expect(kinds('個人番号 １２３４－５６７８－９０１８')).toEqual(['mynumber'])
+    expect(kinds('個人番号 1234-5678-9017')).toEqual([])
+  })
+
+  test('「名前：」ラベルの直後の人名', () => {
+    expect(found('名前：高橋はなこ')).toEqual(['name:高橋はなこ'])
+  })
+
+  test('人名の陰性：敬称もラベルも無い', () => {
+    expect(kinds('田中が言うには')).toEqual([])
+  })
+
+  test('住所の陰性：番地の無い住所', () => {
+    expect(kinds('神奈川県横浜市西区で開催')).toEqual([])
   })
 })

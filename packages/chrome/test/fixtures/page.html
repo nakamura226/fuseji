@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>fuseji テストページ</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; padding: 16px; }
+      .box { border: 1px solid #999; min-height: 40px; padding: 4px; margin: 8px 0; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>fuseji テストページ</h1>
+    <label>textarea <textarea id="ta" rows="4" cols="60"></textarea></label>
+    <p>素の contenteditable</p>
+    <div id="ce" class="box" contenteditable="true"></div>
+    <p>ProseMirror（claude.ai / chatgpt.com と同じエディタ）</p>
+    <div id="pm" class="box"></div>
+    <p>Quill（gemini.google.com と同じエディタ）</p>
+    <div id="quill" class="box"></div>
+    <p>挿入を一切受け付けない入力欄（サイト更新で挿入方法が壊れた状態の再現）</p>
+    <div id="dead" class="box" contenteditable="true"></div>
+    <script>
+      const dead = document.getElementById('dead')
+      // paste は握りつぶし、DOM が書き換わったら元に戻す（エディタが自分の管理外の変更を巻き戻す状況）
+      dead.addEventListener('paste', e => e.preventDefault())
+      dead.addEventListener('input', () => (dead.textContent = ''))
+    </script>
+    <script src="/__fuseji_fixture__.js"></script>
+  </body>
+</html>
