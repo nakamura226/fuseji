@@ -22,7 +22,16 @@ export const TEXT = {
   plain: 'そのまま貼り付け',
   cancel: 'キャンセル',
   keep: 'この項目は伏せない',
+  keepKind: 'この種類はすべて伏せない',
 } as const
+
+/** 異なる値がこれより多いときは、まとめて表示している旨を出す */
+const MANY = 20
+/** 1 種類の値がこの数までなら全部表示し、それより多ければ最初の SHOW_FIRST 件だけ表示する */
+const SHOW_ALL_UP_TO = 5
+const SHOW_FIRST = 3
+/** 「ほか N 件を表示」1 回で増やす件数 */
+const SHOW_STEP = 50
 
 export type Choice =
   | { action: 'mask'; keep: Set<string> }
@@ -30,6 +39,7 @@ export type Choice =
   | { action: 'cancel' }
 
 const LEVEL_TEXT: Record<Level, string> = { strong: '強', normal: '中', weak: '弱' }
+const LEVEL_TITLE: Record<Level, string> = { strong: '強い警告', normal: '通常の警告', weak: '控えめな警告（推定）' }
 
 /** ダイアログが開いている間、ページ側へキー入力を漏らさないためのホスト要素 */
 let openHost: HTMLElement | null = null
@@ -187,8 +197,12 @@ function groupItems(text: string, findings: readonly Finding[]): Item[] {
     item.count++
     if (item.contexts.length < 2) item.contexts.push(p)
   })
-  // 強い警告から順に（同じ種類の中は出現順）
-  return [...items.values()].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind))
+  return [...items.values()]
+}
+
+/** 種類ごとに分ける（強い警告の種類から順に、同じ種類の中は出現順） */
+function groupByKind(items: readonly Item[]): [Kind, Item[]][] {
+  return KINDS.map(k => [k, items.filter(it => it.kind === k)] as [Kind, Item[]]).filter(([, g]) => g.length > 0)
 }
 
 /** 検出結果の確認ダイアログ。選んだ内容で resolve する（例外は投げない設計だが、呼び出し側でも捕まえる） */
@@ -212,9 +226,13 @@ export function askFindings(text: string, findings: readonly Finding[]): Promise
       ],
       (key, active) => {
         if (key === 'Escape') return done({ action: 'cancel' })
-        // フォーカスがボタンにあればそのボタン、それ以外（チェックボックスなど）は伏せ字にして貼り付け
-        const id = active instanceof HTMLButtonElement ? active.dataset.id : 'mask'
-        onButton(id ?? 'mask')
+        // フォーカスがボタンにあればそのボタン（「ほか N 件を表示」も）、それ以外（チェックボックスなど）は伏せ字にして貼り付け
+        if (active instanceof HTMLButtonElement) {
+          if (active.dataset.id) onButton(active.dataset.id)
+          else active.click()
+          return
+        }
+        onButton('mask')
       },
       id => onButton(id),
     )
@@ -227,46 +245,119 @@ export function askFindings(text: string, findings: readonly Finding[]): Promise
     const desc = el('p', 'desc', `貼り付けようとしたテキストに ${summarize(findings)} が見つかりました。`)
     desc.id = 'fuseji-desc'
     f.body.append(desc)
+    if (items.length > MANY) {
+      f.body.append(
+        el(
+          'p',
+          'notice',
+          `項目が多いため種類ごとにまとめています。そのまま「${TEXT.mask}」を押せばすべて伏せ字になります。` +
+            '残したい種類だけ「この種類はすべて伏せない」にチェックしてください。',
+        ),
+      )
+    }
 
-    const list = el('ul', 'items')
-    for (const item of items) {
-      const li = el('li', `item level-${LEVEL[item.kind]}`)
-      li.dataset.label = item.label
+    // 種類ごとのまとまり。個別の項目は最初の数件だけ描画し、残りは「ほか N 件を表示」で少しずつ描画する
+    // （数千件の項目を一度に DOM にすると重くなるため）
+    for (const [kind, group] of groupByKind(items)) {
+      const section = el('section', `group level-${LEVEL[kind]}`)
+      section.dataset.kind = kind
+      const head = el('div', 'group-head')
+      const lv = el('span', 'level', LEVEL_TEXT[LEVEL[kind]])
+      lv.title = LEVEL_TITLE[LEVEL[kind]]
+      const occurrences = group.reduce((n, it) => n + it.count, 0)
+      const name = el('h3', 'kind', DISPLAY[kind])
+      const count = el(
+        'span',
+        'count',
+        `${occurrences}件` + (group.length !== occurrences ? `（異なる値 ${group.length}）` : ''),
+      )
+      const kindToggle = el('label', 'keep kind-keep')
+      const kindCb = el('input')
+      kindCb.type = 'checkbox'
+      kindCb.setAttribute('aria-label', `${DISPLAY[kind]} ${TEXT.keepKind}`)
+      kindToggle.append(kindCb, el('span', '', TEXT.keepKind))
+      // 値が 1 つだけの種類は、項目のチェックと同じ意味になるので種類のチェックは出さない
+      head.append(lv, name, count)
+      if (group.length > 1) head.append(kindToggle)
+      section.append(head)
 
-      const row = el('div', 'row')
-      const lv = el('span', 'level', LEVEL_TEXT[LEVEL[item.kind]])
-      lv.title = { strong: '強い警告', normal: '通常の警告', weak: '控えめな警告（推定）' }[LEVEL[item.kind]]
-      const kind = el('span', 'kind', DISPLAY[item.kind])
-      const hint = el('span', 'hint', item.hint)
-      hint.title = '元の値の形（大半を伏せています）'
-      const count = el('span', 'count', item.count > 1 ? `${item.count}箇所` : '')
-      const toggle = el('label', 'keep')
-      const cb = el('input')
-      cb.type = 'checkbox'
-      cb.setAttribute('aria-label', `${item.label} ${TEXT.keep}`)
-      toggle.append(cb, el('span', '', TEXT.keep))
-      row.append(lv, kind, hint, count, toggle)
-      li.append(row)
+      const list = el('ul', 'items')
+      section.append(list)
+      const rendered = new Map<string, (kept: boolean) => void>()
 
-      for (const c of item.contexts) {
-        const ctx = el('div', 'ctx')
-        ctx.append(
-          el('span', 'ctx-text', (c.clippedStart ? '…' : '') + oneLine(c.before)),
-          el('mark', 'ctx-mark', item.label),
-          el('span', 'ctx-text', oneLine(c.after) + (c.clippedEnd ? '…' : '')),
-        )
-        li.append(ctx)
+      const syncKind = () => {
+        const kept = group.filter(it => keep.has(it.label)).length
+        kindCb.checked = kept === group.length
+        kindCb.indeterminate = kept > 0 && kept < group.length
+        section.classList.toggle('kept', kept === group.length)
+      }
+      const renderItem = (item: Item) => {
+        const li = el('li', 'item')
+        li.dataset.label = item.label
+        const row = el('div', 'row')
+        const hint = el('span', 'hint', item.hint)
+        hint.title = '元の値の形（大半を伏せています）'
+        const n = el('span', 'count', item.count > 1 ? `${item.count}箇所` : '')
+        const toggle = el('label', 'keep')
+        const cb = el('input')
+        cb.type = 'checkbox'
+        cb.setAttribute('aria-label', `${item.label} ${TEXT.keep}`)
+        toggle.append(cb, el('span', '', TEXT.keep))
+        row.append(el('span', 'label', item.label), hint, n, toggle)
+        li.append(row)
+        for (const c of item.contexts) {
+          const ctx = el('div', 'ctx')
+          ctx.append(
+            el('span', 'ctx-text', (c.clippedStart ? '…' : '') + oneLine(c.before)),
+            el('mark', 'ctx-mark', item.label),
+            el('span', 'ctx-text', oneLine(c.after) + (c.clippedEnd ? '…' : '')),
+          )
+          li.append(ctx)
+        }
+        const show = (kept: boolean) => {
+          cb.checked = kept
+          li.classList.toggle('kept', kept)
+          for (const m of li.querySelectorAll('mark')) m.textContent = kept ? item.hint : item.label
+        }
+        show(keep.has(item.label))
+        cb.addEventListener('change', () => {
+          if (cb.checked) keep.add(item.label)
+          else keep.delete(item.label)
+          show(cb.checked)
+          syncKind()
+        })
+        rendered.set(item.label, show)
+        list.append(li)
       }
 
-      cb.addEventListener('change', () => {
-        if (cb.checked) keep.add(item.label)
-        else keep.delete(item.label)
-        li.classList.toggle('kept', cb.checked)
-        for (const m of li.querySelectorAll('mark')) m.textContent = cb.checked ? item.hint : item.label
+      let shown = 0
+      const more = el('button', 'more')
+      more.type = 'button'
+      const renderMore = (n: number) => {
+        const end = Math.min(group.length, shown + n)
+        for (; shown < end; shown++) renderItem(group[shown]!)
+        if (shown >= group.length) more.remove()
+        else more.textContent = `ほか ${group.length - shown} 件を表示`
+      }
+      renderMore(group.length <= SHOW_ALL_UP_TO ? group.length : SHOW_FIRST)
+      if (shown < group.length) {
+        section.append(more)
+        more.addEventListener('click', () => {
+          renderMore(SHOW_STEP)
+          if (!more.isConnected) focusPrimary(f.root)
+        })
+      }
+
+      kindCb.addEventListener('change', () => {
+        for (const it of group) {
+          if (kindCb.checked) keep.add(it.label)
+          else keep.delete(it.label)
+          rendered.get(it.label)?.(kindCb.checked)
+        }
+        syncKind()
       })
-      list.append(li)
+      f.body.append(section)
     }
-    f.body.append(list)
     focusPrimary(f.root)
   })
 }

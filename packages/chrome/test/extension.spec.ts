@@ -258,3 +258,76 @@ test.describe('失敗したとき', () => {
     expect(await value.ta(page)).toBe('')
   })
 })
+
+test.describe('大量の検出（CSV ログなど）', () => {
+  /** id,電話,メールの CSV。行ごとに異なるダミー値（電話は 090-1234-1000 から順に） */
+  const tel = (i: number) => `090-${1234 + Math.floor(i / 9000)}-${1000 + (i % 9000)}`
+  const csv = (rows: number) =>
+    ['id,tel,email', ...Array.from({ length: rows }, (_, i) => `${i},${tel(i)},user${i}@acme.co.jp`)].join('\n')
+
+  test('種類ごとにまとめ、各種類は先頭の数件だけ表示する。Enter 1 回で全部伏せる', async ({ page }) => {
+    await open(page)
+    await paste(page, '#ta', csv(30))
+    const d = await Dialog.wait(page)
+    const text = await d.text()
+    expect(text).toContain('電話番号30件・メール30件')
+    expect(text).toContain('種類ごとにまとめています')
+    expect(await d.count('section[data-kind]')).toBe(2)
+    expect(await d.count('section[data-kind="phone"] li.item')).toBe(3)
+    expect(text).toContain('ほか 27 件を表示')
+    await page.keyboard.press('Enter')
+    await dialogGone(page)
+    const v = await value.ta(page)
+    expect(v.split('\n')[1]).toBe('0,[電話番号_1],[メール_1]')
+    expect(v.split('\n')[30]).toBe('29,[電話番号_30],[メール_30]')
+    expect(v).not.toContain('acme')
+  })
+
+  test('「この種類はすべて伏せない」はまだ表示していない項目にも効く', async ({ page }) => {
+    await open(page)
+    await paste(page, '#ta', csv(30))
+    const d = await Dialog.wait(page)
+    await d.keepKind('email')
+    expect(await d.kindState('email')).toBe('checked')
+    await d.click('mask')
+    const v = await value.ta(page)
+    expect(v.split('\n')[30]).toBe('29,[電話番号_30],user29@acme.co.jp')
+    expect(v).not.toContain('090-1234')
+  })
+
+  test('「ほか N 件を表示」で続きを出し、個別に外すと種類のチェックは中間状態になる', async ({ page }) => {
+    await open(page)
+    await paste(page, '#ta', csv(60))
+    const d = await Dialog.wait(page)
+    await d.more('phone')
+    expect(await d.count('section[data-kind="phone"] li.item')).toBe(53)
+    expect(await d.text()).toContain('ほか 7 件を表示')
+    await d.more('phone')
+    expect(await d.count('section[data-kind="phone"] li.item')).toBe(60)
+    expect(await d.count('section[data-kind="phone"] button.more')).toBe(0)
+
+    await d.keepKind('phone')
+    await d.keep('[電話番号_60]')
+    expect(await d.kindState('phone')).toBe('mixed')
+    await d.click('mask')
+    const lines = (await value.ta(page)).split('\n')
+    expect(lines[1]).toBe('0,090-1234-1000,[メール_1]')
+    expect(lines[60]).toBe('59,[電話番号_60],[メール_60]')
+  })
+
+  test('1 万行でもダイアログは軽く、描画する項目は少しだけ', async ({ page }) => {
+    await open(page)
+    const start = Date.now()
+    await paste(page, '#ta', csv(10000))
+    const d = await Dialog.wait(page)
+    const elapsed = Date.now() - start
+    expect(await d.count('li.item')).toBe(6)
+    expect(await d.text()).toContain('電話番号10000件・メール10000件')
+    expect(elapsed).toBeLessThan(5000)
+    await page.keyboard.press('Enter')
+    await dialogGone(page)
+    const v = await value.ta(page)
+    expect(v).not.toContain('acme')
+    expect(v.split('\n')[10000]).toBe('9999,[電話番号_10000],[メール_10000]')
+  })
+})

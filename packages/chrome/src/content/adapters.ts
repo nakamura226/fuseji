@@ -17,6 +17,9 @@ import {
   restoreSelection,
 } from './editable'
 
+/** これより長い文は textarea に execCommand ではなく setRangeText で入れる（undo 履歴には残らない） */
+const LARGE_TEXT = 20_000
+
 export type InsertContext = {
   el: Editable
   selection: SavedSelection
@@ -67,7 +70,10 @@ export async function insert(adapter: SiteAdapter, ctx: InsertContext): Promise<
   if (isTextControl(el)) {
     // textarea / input は合成 paste では入らない（ブラウザが既定動作をしない）
     restoreSelection(el, ctx.selection)
-    if (insertTextCommand(el, ctx.payload.text) && contentOf(el) !== before) return true
+    // execCommand('insertText') は長い文で極端に遅くなる（数十万文字で数十秒）ので、大きいときは直接書き換える
+    if (ctx.payload.text.length <= LARGE_TEXT && insertTextCommand(el, ctx.payload.text) && contentOf(el) !== before) {
+      return true
+    }
     restoreSelection(el, ctx.selection)
     insertBySetRangeText(el, ctx.payload.text)
     return contentOf(el) !== before
