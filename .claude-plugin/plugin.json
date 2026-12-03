@@ -1,0 +1,15 @@
+{
+  "name": "fuseji",
+  "version": "0.1.0",
+  "description": "送信前に個人情報を伏せ字にする Claude Code mod",
+  "license": "MIT",
+  "userConfig": {
+    "allowlist": {
+      "type": "string",
+      "multiple": true,
+      "title": "許可リスト",
+      "description": "検出から除外する値（自分のメールアドレス、会社の代表番号など）。@example.co.jp の形でドメイン全体を許可",
+      "default": []
+    }
+  }
+}

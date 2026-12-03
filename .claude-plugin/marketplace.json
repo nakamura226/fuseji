@@ -1,0 +1,5 @@
+{
+  "name": "fuseji",
+  "owner": { "name": "nakamura226" },
+  "plugins": [{ "name": "fuseji", "source": "./" }]
+}
