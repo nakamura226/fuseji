@@ -31,24 +31,38 @@
 
 ## インストール
 
-Claude Code のターミナルセッションのプロンプトで：
+> コマンドは打つ場所が 2 種類あります。
+> - **シェル**：bash / zsh / fish などのターミナル。`claude ...` で始まるコマンド
+> - **Claude Code の中**：`claude` を起動したあとのプロンプト欄。`/` で始まるコマンド
+>
+> `/plugin` をシェルで打つと `Unknown command: /plugin` になります。
 
-```
-/plugin install fuseji --marketplace nakamura226/fuseji
-```
-
-`Add marketplace?` に `y`、続けてスコープ（通常は user）を選ぶと
-`Installed fuseji. Plugin is now active.` と表示され、そのセッションからすぐに有効になります。
-
-シェルから入れる場合：
+### シェルから入れる（おすすめ）
 
 ```bash
 claude plugin install fuseji --marketplace nakamura226/fuseji
 ```
 
-デスクトップアプリ（`/plugin` が使えない場合）：プロンプト欄横の **+** → **Plugins** → **Add marketplace** に `nakamura226/fuseji` → **Add plugin**。
+`Add marketplace?` に `y`、続けてスコープ（通常は user）を選ぶと完了です。
+次に起動する Claude Code から有効になります。
+
+### Claude Code の中から入れる
+
+`claude` を起動し、プロンプト欄で：
+
+```
+/plugin install fuseji --marketplace nakamura226/fuseji
+```
+
+`Installed fuseji. Plugin is now active.` と表示され、そのセッションからすぐに有効になります。
+
+### デスクトップアプリから入れる
+
+プロンプト欄横の **+** → **Plugins** → **Add marketplace** に `nakamura226/fuseji` → **Add plugin**。
 
 ### git clone して手元で動かす
+
+以下はすべて**シェル**で打ちます。
 
 ```bash
 git clone https://github.com/nakamura226/fuseji.git
@@ -64,13 +78,15 @@ cd fuseji
 claude --plugin-dir .
 ```
 
+起動したら、Claude Code のプロンプト欄で `テスト：連絡先は 090-1234-5678 です` のように送ると、送信前に確認ダイアログが出ます。
+
 テストを流す：
 
 ```bash
 claude plugin test .
 ```
 
-clone したフォルダをそのまま常用する（フォルダを編集して `/reload-plugins` すれば反映されます）：
+clone したフォルダをそのまま常用する（`$(pwd)` は bash / zsh / fish 3.4 以降で使えます）：
 
 ```bash
 claude plugin marketplace add "$(pwd)"
@@ -80,9 +96,11 @@ claude plugin marketplace add "$(pwd)"
 claude plugin install fuseji@fuseji
 ```
 
+フォルダを編集したら、Claude Code の中で `/reload-plugins` を打つと反映されます。
+
 ## 有効化・無効化
 
-インストールした時点で有効です。止めたいときは `/plugin` の一覧から fuseji を無効にするか：
+インストールした時点で有効です。止めたいときは、シェルで：
 
 ```bash
 claude plugin disable fuseji
@@ -93,6 +111,8 @@ claude plugin disable fuseji
 ```bash
 claude plugin enable fuseji
 ```
+
+Claude Code の中なら `/plugin` の一覧から fuseji を選んで切り替えられます。
 
 ## 一時的に検査を飛ばす
 
@@ -110,7 +130,7 @@ claude plugin enable fuseji
 
 ### 1. mod の設定
 
-`/config` の fuseji の行（「許可リスト」）か、シェルから：
+Claude Code の中で `/config` を開き fuseji の行（「許可リスト」）を編集するか、シェルで：
 
 ```bash
 claude plugin configure fuseji
