@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>fuseji の設定</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="brand">fuseji</span>
+        <h1>設定</h1>
+      </header>
+      <p class="lead">
+        チャットに貼り付けるときに個人情報・秘密情報を検出して確認ダイアログを出します。
+        検出はすべてこの端末の中で行い、内容をどこにも送信しません。
+        設定は変更するとすぐに保存され、開いているタブにも反映されます。
+      </p>
+
+      <section>
+        <h2>有効にするサイト</h2>
+        <div id="sites" class="checks"></div>
+      </section>
+
+      <section>
+        <h2>検出する種類</h2>
+        <div id="kinds"></div>
+      </section>
+
+      <section>
+        <h2><label for="allow">許可リスト</label></h2>
+        <p class="help">
+          検出しない値を 1 行に 1 件書きます（自分のメールアドレス、会社の代表番号など）。
+          電話番号は区切り・全角・<code>+81</code> の違いを同じものとして扱います。
+          <code>@example.co.jp</code> のように <code>@</code> から書くと、そのドメインのメールアドレスをすべて除外します。
+        </p>
+        <textarea id="allow" rows="6" spellcheck="false" placeholder="taro.yamada@acme.co.jp&#10;@acme.co.jp&#10;03-1234-5678"></textarea>
+      </section>
+
+      <section>
+        <h2><label for="minLength">短い貼り付けをスキップ</label></h2>
+        <p class="help">この文字数未満の貼り付けは検査しません。0 にするとすべて検査します。</p>
+        <input id="minLength" type="number" min="0" step="1" inputmode="numeric" /> 文字未満
+      </section>
+
+      <footer>
+        <button id="reset" type="button">既定値に戻す</button>
+        <span id="status" role="status" aria-live="polite"></span>
+      </footer>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

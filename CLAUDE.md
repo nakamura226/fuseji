@@ -1,6 +1,10 @@
 # fuseji
 
-送信前に個人情報を伏せ字にする Claude Code mod。`prompt.submit` をフックし、日本形式の個人情報・秘密情報を検出したら確認ダイアログ（マスクして送信／そのまま送信／キャンセル）を出す。
+送信前に個人情報を伏せ字にする Claude Code mod と、同じ検出を貼り付け時にかける Chrome 拡張（fuseji-chrome）のモノレポ（npm workspaces）。
+
+- mod（リポジトリ直下）：`prompt.submit` をフックし、日本形式の個人情報・秘密情報を検出したら確認ダイアログ（マスクして送信／そのまま送信／キャンセル）を出す。
+- Chrome 拡張（`packages/chrome`）：claude.ai・chatgpt.com・gemini.google.com の paste を capture で止め、Shadow DOM のダイアログ（伏せ字にして貼り付け／そのまま貼り付け／キャンセル）を出して元のカーソル位置に挿入する。
+- 検出ロジック（`packages/core`）は両方で共有する。二重実装しない。
 
 mod の API（`$`、イベント、テストキット）は Claude Code 組み込みの plugin-authoring スキルで調べる。API はバージョンごとに変わるので、記憶ではなくスキルが示す型定義（`claude-code.d.ts`）を見ること。
 
@@ -8,31 +12,36 @@ mod の API（`$`、イベント、テストキット）は Claude Code 組み�
 
 ```
 hooks/
-  detect.ts          検出ロジック（ルール・正規化・チェックサム・マスク）。純粋関数のみ
-  detect.test.ts     検出ロジックの単体テスト
   register.ts        mod 本体（prompt.submit フック）。薄く保つ
   register.test.ts   mod のテスト（ダイアログの各選択肢・キャンセル・fail-closed）
+  detect.ts          packages/core/src/detect.ts の再エクスポートだけ
 .claude-plugin/
   plugin.json        マニフェスト（userConfig の allowlist を含む）
   marketplace.json   GitHub からインストールするためのマーケットプレイス定義
+packages/
+  core/
+    src/detect.ts    検出ロジック（ルール・正規化・チェックサム・マスク・プレビュー）。純粋関数のみ
+    test/detect.spec.ts  Vitest の単体テスト
+  chrome/
+    manifest.json    MV3。permissions は storage のみ、host_permissions なし
+    src/content/     content script（index.ts の流れ、dialog.ts、adapters.ts＝サイトごとの挿入方法、editable.ts）
+    src/shared/settings.ts  設定（chrome.storage.sync）
+    src/options/     設定画面
+    scripts/         build.mjs（esbuild → dist/）、check-no-network.mjs（成果物に通信が無いことの検査）
+    test/            Playwright（拡張を読み込んだ Chromium。3 サイトへのリクエストはテストページで応答）
+    store/           ストア用のプライバシーポリシー・説明文の下書き
 ```
 
-検出ルールの追加・修正は `detect.ts` で行う。`register.ts` に判定ロジックを書かない。
-
-## 確認コマンド
-
-```bash
-claude plugin validate .
-claude plugin test .
-```
-
-変更したら必ず両方を流し、テストが全件通ることを確認する。実エンジンでの確認は `claude -p --plugin-dir . "連絡先は 090-1234-5678 です" < /dev/null`（誰も答えられないので「送信を止めました」で止まれば正しい）。
+検出ルールの追加・修正は `packages/core/src/detect.ts` で行う。`hooks/register.ts` や `packages/chrome` に判定ロジックを書かない。
+将来 mod を `packages/mod` に移す前提。`hooks/detect.ts` は相対パスで core を読むので、移すときはパスを直す。
 
 ## 守ること
 
-- **通信は一切しない。** 検出は正規表現・チェックサム・小さな辞書だけで行う。外部 API、`$.model`、ネットワークを使った判定を足さない。
-- **元の値を表示しない。** ダイアログの質問文・`$.ui.log`・toast などに検出した値そのものを出さない。出すのは種類と件数だけ。
-- **fail-closed を崩さない。** `prompt.submit` フックの `.catch(($, e, next) => next.called ? next(e) : { drop })` を消さない。`$.ui.ask` が reject したとき（閉じた・`-p`）も drop する。迷ったら送信を止める側に倒す。
+- **通信は一切しない。** 検出は正規表現・チェックサム・小さな辞書だけで行う。外部 API、`$.model`、ネットワークを使った判定を足さない。Chrome 拡張では `fetch`・`XMLHttpRequest`・外部スクリプト・`host_permissions`・background を足さない（`check-no-network.mjs` が落とす）。権限は `storage` だけ。
+- **core は純粋に保つ。** `packages/core` から DOM・Chrome API・Node API・依存パッケージを使わない。
+- **元の値を表示しない。** ダイアログの質問文・`$.ui.log`・toast などに検出した値そのものを出さない。出すのは種類と件数だけ。Chrome 拡張のダイアログは `previews()`（伏せ字にした文脈）と `obscure()`（大半を伏せた形）だけを出す。`console` にも値を出さない。
+- **クリップボード由来の文字列は `textContent` で入れる。** ダイアログで `innerHTML` を使わない。ダイアログは closed Shadow DOM（テストは CDP の `pierce` で中を見る）。
+- **fail-closed を崩さない。** `prompt.submit` フックの `.catch(($, e, next) => next.called ? next(e) : { drop })` を消さない。`$.ui.ask` が reject したとき（閉じた・`-p`）も drop する。迷ったら送信を止める側に倒す。Chrome 拡張でも、検査や挿入で想定外のエラーが起きたら素通りさせず警告ダイアログ（既定はキャンセル）を出す。
 - **正規化は 1 文字 → 1 文字。** `normalize()` は長さを変えない置換だけにする（位置を元テキストにそのまま使っているため）。NFKC など長さが変わる変換を入れるとマスク位置がずれる。
 - **テスト用のダミーキーは実行時に組み立てる。** `'gh' + 'p_' + ...` のように分割して書き、キー形式の文字列をファイルにそのまま残さない。GitHub の push protection やシークレットスキャナに検出される。
 - **テストの個人情報は架空の値だけ。** 実在の人物・電話番号・メールアドレスを使わない。メールは `acme.co.jp` など、番号は `090-1234-5678` などの明らかなダミーにする。
@@ -41,10 +50,11 @@ claude plugin test .
 
 次をまとめて行う。
 
-1. `detect.ts` にルールを書く（`Kind`・`KINDS`・`LEVEL`・`DISPLAY`・`MASK_LABEL`・`RULES` のすべてに追加）
-2. `detect.test.ts` に陽性と陰性の両方のテストを書く。誤検知の修正なら、まずその誤検知を再現するテストを書いてから直す
-3. `README.md` の「検出するもの」の表を更新する
+1. `packages/core/src/detect.ts` にルールを書く（`Kind`・`KINDS`・`LEVEL`・`DISPLAY`・`MASK_LABEL`・`RULES` のすべてに追加）
+2. `packages/core/test/detect.spec.ts` に陽性と陰性の両方のテストを書く。誤検知の修正なら、まずその誤検知を再現するテストを書いてから直す
+3. `README.md` と `packages/chrome/README.md` の「検出するもの」の表を更新する（ストア説明文 `packages/chrome/store/listing.md` も）
 4. 取りこぼしや誤検知の傾向が変わるなら「既知の限界」も更新する
+5. Chrome 拡張の設定画面と mod の `disable` は `KINDS` から自動で決まる。README の `disable` の一覧は手で直す
 
 `KINDS` の並びは優先度（重なった検出は先のルールが勝つ）と質問文の並び順を兼ねている。
 
@@ -54,4 +64,7 @@ claude plugin test .
 - テストキットの `$.prompt.submit` は `origin` と `wait` を含む完全な入力を要求する。`register.test.ts` の `typed()` を使う。フック側では `e.origin` が無い場合にも備える（`e.origin?.kind`）。
 - テストで同じイベントに `on(...)` を 2 回登録するとモジュールが読み込まれない。エンジン役のフックは `register.test.ts` の `engine()` にまとめてある。
 - `test(name, options, body)` の options は第 2 引数（第 3 引数ではない）。
+- Chrome 拡張のテストは `context.route` で 3 サイトをテストページに差し替える。`chrome-extension://` は route しない（設定画面の JS/CSS まで 404 になる）。
+- 拡張の ID はパッケージ化されていない拡張のフォルダの絶対パスから決まる（`test/helpers.ts` の `extensionId()`）。
+- `document.execCommand('insertText')` は `beforeinput` を出さない。ProseMirror・Quill には合成 paste を送り直すのが確実で、textarea は合成 paste では入らない（既定動作が無い）ので execCommand を使う。
 - スラッシュコマンド（`e.command`）と自動で届くプロンプト（タスク通知・スケジュール実行・他セッション・他の mod）は検査しない。誰も答えられず止まり続けるため。

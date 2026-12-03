@@ -1,0 +1,16 @@
+{
+  "name": "@fuseji/core",
+  "version": "0.1.0",
+  "description": "日本形式の個人情報・秘密情報を検出して伏せ字にする純粋関数（依存ゼロ）",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
