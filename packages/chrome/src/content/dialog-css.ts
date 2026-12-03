@@ -33,8 +33,19 @@ export const DIALOG_CSS = `
 .title { margin: 0; font-size: 16px; font-weight: 700; }
 .body { padding: 4px 20px 8px; overflow: auto; }
 .desc { margin: 8px 0 12px; color: var(--fg); }
-.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--soft); }
+.notice { margin: -4px 0 12px; font-size: 13px; color: var(--muted); }
+.group { border: 1px solid var(--line); border-radius: 8px; background: var(--soft); margin-bottom: 8px; overflow: hidden; }
+.group-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; }
+.group-head .kind { margin: 0; font-size: 14px; }
+.items { list-style: none; margin: 0; padding: 0; }
+.item { border-top: 1px solid var(--line); padding: 6px 12px 8px 40px; }
+.label { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; }
+.more {
+  display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent;
+  color: var(--accent); font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; text-align: left;
+}
+.more:hover { text-decoration: underline; }
+.more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .level {
   display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
@@ -42,6 +53,7 @@ export const DIALOG_CSS = `
 }
 .level-strong .level { background: var(--strong); }
 .level-weak .level { background: var(--weak); }
+.kind-keep { font-weight: 600; }
 .kind { font-weight: 600; }
 .hint { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); font-size: 12px; }
 .count { color: var(--muted); font-size: 12px; }
@@ -53,7 +65,7 @@ export const DIALOG_CSS = `
 }
 .ctx-mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; padding: 0 3px; font-weight: 600; }
 .kept .ctx-mark { background: transparent; color: var(--strong); outline: 1px dashed var(--strong); }
-.kept .kind::after { content: "（伏せない）"; font-weight: 400; color: var(--strong); }
+.item.kept .label::after, .group.kept > .group-head .kind::after { content: "（伏せない）"; font-weight: 400; color: var(--strong); }
 .foot { padding: 12px 20px 16px; border-top: 1px solid var(--line); }
 .note { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

@@ -145,7 +145,7 @@ export class Dialog {
 
   private async clickAt(selector: string): Promise<void> {
     const box = await this.call<{ x: number; y: number }>(
-      `function (sel) { const r = this.querySelector(sel).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }`,
+      `function (sel) { const e = this.querySelector(sel); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }`,
       selector,
     )
     await this.page.mouse.click(box.x, box.y)
@@ -154,6 +154,29 @@ export class Dialog {
   /** ボタンを本物のマウス操作で押す */
   click(id: 'mask' | 'plain' | 'cancel' | 'copy' | 'close'): Promise<void> {
     return this.clickAt(`button[data-id="${id}"]`)
+  }
+
+  /** 「この種類はすべて伏せない」にチェックを入れる */
+  keepKind(kind: string): Promise<void> {
+    return this.clickAt(`section[data-kind="${kind}"] .kind-keep input`)
+  }
+
+  /** 種類の「ほか N 件を表示」を押す */
+  more(kind: string): Promise<void> {
+    return this.clickAt(`section[data-kind="${kind}"] button.more`)
+  }
+
+  /** シャドウルート内で selector に合う要素の数 */
+  count(selector: string): Promise<number> {
+    return this.call<number>('function (sel) { return this.querySelectorAll(sel).length }', selector)
+  }
+
+  /** 種類のチェックボックスの状態 */
+  kindState(kind: string): Promise<'checked' | 'mixed' | 'unchecked'> {
+    return this.call(
+      `function (kind) { const cb = this.querySelector('section[data-kind="' + kind + '"] .kind-keep input'); return cb.indeterminate ? 'mixed' : cb.checked ? 'checked' : 'unchecked' }`,
+      kind,
+    )
   }
 
   /** 「この項目は伏せない」にチェックを入れる */
