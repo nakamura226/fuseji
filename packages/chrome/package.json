@@ -1,6 +1,6 @@
 {
   "name": "@fuseji/chrome",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "貼り付け時に個人情報を検出して伏せ字にする Chrome 拡張",
   "license": "MIT",
   "private": true,
