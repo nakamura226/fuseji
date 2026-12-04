@@ -1,0 +1,132 @@
+/* fuseji の配布ページ。フォントは端末にあるものだけを使う（外部から読み込まない） */
+:root {
+  --ink: #1f2328;
+  --muted: #59636e;
+  --line: #e3e1db;
+  --bg: #fafaf8;
+  --card: #fff;
+  --brand: #1f6feb;
+  --brand-ink: #0b4fc4;
+  --night: #0d1117;
+  --warn-bg: #fff8e6;
+  --warn-line: #f0d48a;
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 72px }
+body { margin: 0; font: 16px/1.8 var(--font); color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100% }
+img { max-width: 100%; height: auto }
+a { color: var(--brand-ink); text-underline-offset: 2px }
+a:hover { text-decoration-thickness: 2px }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 4px }
+code { font-family: var(--mono); font-size: .88em; background: #eef0f3; border-radius: 4px; padding: .1em .35em; white-space: nowrap }
+pre { background: var(--night); color: #e6edf3; border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6 }
+pre code { background: none; color: inherit; padding: 0; font-size: 14px; white-space: pre }
+
+.wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 24px }
+
+/* 上のバー */
+.top { position: sticky; top: 0; z-index: 10; background: rgba(250, 250, 248, .92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line) }
+.top-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; color: var(--ink); text-decoration: none; letter-spacing: .01em }
+.top nav { display: flex; gap: 20px; font-size: 14px; white-space: nowrap; overflow-x: auto }
+.top nav a { color: var(--muted); text-decoration: none }
+.top nav a:hover { color: var(--ink) }
+.top nav a.sub { font-size: 13px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px }
+
+/* 見出しの帯 */
+.hero { background: var(--card); border-bottom: 1px solid var(--line); padding: 40px 0 0 }
+.hero-in { display: grid; grid-template-columns: 96px 1fr auto; gap: 28px; align-items: start }
+.app-icon { border-radius: 22px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12) }
+.hero h1 { margin: 0; font-size: 34px; line-height: 1.3; letter-spacing: .01em }
+.lead { margin: 10px 0 0; font-size: 17px; color: #3a424b; max-width: 36em }
+.chips { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px }
+.chips li { font-size: 13px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px }
+.get { display: flex; flex-direction: column; align-items: stretch; min-width: 260px; padding-top: 4px }
+.download { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: var(--brand); color: #fff; font-weight: 700; font-size: 19px;
+  text-decoration: none; padding: 15px 28px; border-radius: 12px; box-shadow: 0 2px 0 var(--brand-ink); transition: background .15s }
+.download:hover { background: var(--brand-ink); text-decoration: none }
+.download:active { transform: translateY(1px); box-shadow: none }
+.get-meta { margin: 10px 0 0; font-size: 13px; color: var(--muted); text-align: center }
+.get-next { margin: 2px 0 0; font-size: 13px; text-align: center }
+.notice { margin-top: 28px; padding-top: 12px; padding-bottom: 12px; font-size: 13px; color: var(--muted); border-top: 1px dashed var(--line) }
+
+/* スクリーンショット */
+.shots { padding: 28px 0 8px }
+.strip { list-style: none; margin: 0; padding: 0 0 12px; display: grid; grid-auto-flow: column; grid-auto-columns: min(520px, 84%); gap: 16px;
+  overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain }
+.strip li { scroll-snap-align: start }
+.strip a { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--card); box-shadow: 0 1px 4px rgba(0, 0, 0, .06) }
+.strip img { display: block; width: 100% }
+.hint { margin: 4px 0 0; font-size: 13px; color: var(--muted) }
+
+/* 本文と右の詳細 */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 48px; padding-top: 16px; padding-bottom: 56px }
+.body section { padding-top: 24px }
+.body h2 { font-size: 24px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--ink) }
+.body h3 { font-size: 18px; margin: 28px 0 8px }
+.body p, .body ul, .body ol { margin: 0 0 12px }
+.small { font-size: 14px; color: var(--muted) }
+.features { padding-left: 1.2em }
+.features li { margin-bottom: 6px }
+
+table { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 15px; background: var(--card) }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border: 1px solid var(--line) }
+th { background: #f3f2ee; font-weight: 700 }
+.lv { display: inline-block; font-size: 13px; font-weight: 700; padding: 0 10px; border-radius: 999px; color: #fff; white-space: nowrap }
+.lv-high { background: #c62f3b }
+.lv-mid { background: #9a6400 }
+.lv-low { background: #59636e }
+
+.before { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px 2px; margin-bottom: 20px }
+.before p { margin-bottom: 4px }
+
+.steps { list-style: none; counter-reset: step; padding: 0 }
+.steps > li { counter-increment: step; position: relative; padding: 0 0 8px 52px; margin-bottom: 20px }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--ink); color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center }
+.steps > li:not(:last-child)::after { content: ""; position: absolute; left: 17px; top: 44px; bottom: -12px; width: 2px; background: var(--line) }
+.steps h3 { margin: 4px 0 8px; font-size: 18px }
+.steps ul { padding-left: 1.2em }
+.small-dl { font-size: 16px; padding: 10px 22px }
+figure { margin: 8px 0 12px }
+figure img { display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--card) }
+figure img.narrow { max-width: min(100%, 448px) }
+.warn { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 8px; padding: 10px 14px; font-size: 15px }
+
+.trouble dt { font-weight: 700; margin-top: 14px }
+.trouble dd { margin: 4px 0 0; padding-left: 14px; border-left: 3px solid var(--line) }
+
+.side { padding-top: 24px; align-self: start; position: sticky; top: 56px }
+.side > * { position: relative }
+.side h2 { font-size: 16px; margin: 0 0 8px }
+.side dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px }
+.side dt { color: var(--muted) }
+.side dd { margin: 0; overflow-wrap: anywhere }
+.side .links { list-style: none; padding: 0; margin: 16px 0 0; font-size: 14px }
+.side .links li { margin-bottom: 4px }
+.side .other { font-size: 13px; color: var(--muted); margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line) }
+
+.foot { border-top: 1px solid var(--line); padding: 24px 0 40px; font-size: 13px; color: var(--muted) }
+.foot p { margin: 0 0 4px }
+
+@media (max-width: 860px) {
+  .hero-in { grid-template-columns: 72px 1fr }
+  .app-icon { width: 72px; height: 72px; border-radius: 16px }
+  .get { grid-column: 1 / -1; min-width: 0 }
+  .cols { grid-template-columns: minmax(0, 1fr); gap: 0 }
+  .side { position: static }
+  .top nav a:not(.sub) { display: none }
+}
+@media (max-width: 520px) {
+  .hero h1 { font-size: 26px }
+  .lead { font-size: 16px }
+  .wrap { padding: 0 16px }
+  .steps > li { padding-left: 46px }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto }
+  .download { transition: none }
+}

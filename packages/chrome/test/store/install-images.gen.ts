@@ -1,4 +1,4 @@
-// docs/install-chrome.md の図を docs/images/ に作る（npm run store:assets で一緒に作られる）。
+// 配布ページ（site/）のインストール手順の図を docs/images/ に作る（npm run store:assets で一緒に作られる）。
 // Chromium の chrome://extensions を日本語表示で撮り、操作する場所に赤枠を付ける。
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'

@@ -8,7 +8,7 @@ fuseji は npm workspaces のモノレポです。Claude Code 版（mod）と Ch
 | [検出するもの](detection.md) | 検出ルールの仕様（利用者向け。ルールを変えたらここを直す） |
 | [Chrome 拡張の手動確認チェックリスト](chrome-manual-test.md) | 実サイト（claude.ai など）での確認項目 |
 | [Chrome ウェブストアへの提出手順](chrome-store-release.md) | 限定公開での提出 |
-| [Chrome 拡張を GitHub からインストールする](install-chrome.md) | 利用者向けのインストール手順（リリースの zip を使う） |
+| [配布ページ](https://nakamura226.github.io/fuseji/) | 利用者向け：Chrome 拡張のダウンロードとインストール手順（`site/` から GitHub Pages に出す） |
 
 ## 構成
 
@@ -30,9 +30,11 @@ packages/
     src/options/           設定画面
     scripts/               build.mjs（→ dist/）、check-no-network.mjs（成果物に通信が無いことの検査）
     test/                  Playwright（拡張を読み込んだ Chromium で実行）
-    test/store/            ストア用画像とインストール手順の図の生成（npm run store:assets）
+    test/store/            ストア用画像・インストール手順の図・配布ページの OG 画像の生成（npm run store:assets）
     store/                 ストアの掲載情報・プライバシーポリシー・画像
-docs/                      ドキュメント
+site/                      Chrome 拡張の配布ページ（index.html・style.css・og.png と、組み立てる build.mjs）
+docs/                      ドキュメント（images/ は配布ページのインストール手順の図）
+.github/workflows/pages.yml  配布ページを GitHub Pages に出すワークフロー
 ```
 
 ## 準備
@@ -115,14 +117,55 @@ npm run build --workspace @fuseji/chrome
 その他のコマンド：
 
 ```bash
-npm run zip --workspace @fuseji/chrome           # ストア提出用の zip（fuseji-chrome-<version>.zip）
-npm run store:assets --workspace @fuseji/chrome  # ストア用の画像と docs/images/ のインストール手順の図を作り直す
+npm run zip --workspace @fuseji/chrome           # zip を 2 つ作る（ストア提出用の fuseji-chrome-<version>.zip と、配布用の fuseji-chrome.zip）
+npm run store:assets --workspace @fuseji/chrome  # ストア用の画像、docs/images/ のインストール手順の図、site/og.png を作り直す
 npm run check:no-network --workspace @fuseji/chrome  # dist/ に通信が無いことを検査
 ```
 
-## GitHub のリリースで Chrome 拡張を配る
+## 配布ページ（GitHub Pages）
 
-利用者は [インストール手順](install-chrome.md) のとおり、リリースに添付した zip から入れます。新しい版を出すときは：
+Chrome 拡張は、配布ページ <https://nakamura226.github.io/fuseji/> から配っています。ページの元は `site/` です（Jekyll は使わず、docs/ の Markdown も公開しません）。
+
+| ファイル | 内容 |
+| --- | --- |
+| `site/index.html` | ページの本文。`{{version}}` は組み立てるときに `packages/chrome/package.json` の版に置き換わる |
+| `site/style.css` | 見た目。フォントは端末にあるものだけ |
+| `site/og.png` | OG 画像（1200×630）。`npm run store:assets --workspace @fuseji/chrome` で作り直す（`test/store/og-image.gen.ts`） |
+| `site/build.mjs` | `_site/` に組み立てる。画像は `packages/chrome/store/assets/`・`docs/images/`・`packages/chrome/icons/` から写す |
+
+ページは通信を足しません。スクリプト・外部のフォント・CDN・アクセス解析は使わず、CSP（`default-src 'none'`）で自分の画像と CSS だけを許しています。`site/build.mjs` は、外部を読み込む要素や、写していないファイルへの参照があると失敗します。
+
+手元で見るには：
+
+```bash
+npm run site
+```
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 -d _site
+```
+
+<http://127.0.0.1:8765/> を開きます。
+
+### デプロイ
+
+`.github/workflows/pages.yml` が `actions/deploy-pages` で出します。main に次の変更が入ると動きます。手で動かすときは `gh workflow run pages.yml`。
+
+- `site/` の変更
+- ページに載せる画像（`packages/chrome/store/assets/`・`docs/images/`・`packages/chrome/icons/`）の変更
+- `packages/chrome/package.json` の変更（版の表示が変わる）
+
+初回だけ、リポジトリの Settings → Pages の「Build and deployment」の Source を **GitHub Actions** にしておきます。
+
+### ダウンロードボタンのしくみ
+
+ボタンは `https://github.com/nakamura226/fuseji/releases/latest/download/fuseji-chrome.zip` に向いています。GitHub の「最新のリリース」（Latest）に添付した `fuseji-chrome.zip` が落ちてきます。
+
+- **添付ファイルの名前は必ず `fuseji-chrome.zip`**（版の番号を付けない）。名前が違うとボタンが 404 になる
+- zip は `manifest.json` を直下に置いた平らな形。Mac（ダブルクリック）でも Windows（すべて展開）でも、zip の名前から `fuseji-chrome` フォルダができるので、利用者はフォルダの名前を変えなくてよい
+- Claude Code 版などのリリースを作るときは `--latest=false` を付け、Chrome 拡張のリリースを Latest のままにする（Latest が変わるとボタンが 404 になる）
+
+## Chrome 拡張の新しい版を出す
 
 1. `packages/chrome/package.json` の `version` を上げる（manifest の版はビルド時にここから入る）
 2. テストを通し、zip を作る
@@ -135,13 +178,28 @@ npm run check:no-network --workspace @fuseji/chrome  # dist/ に通信が無い�
    npm run zip --workspace @fuseji/chrome
    ```
 
-3. main にマージした状態で、タグ `chrome-v<版>` のリリースを作り、zip を添付する
+   `packages/chrome/` に 2 つできます。中身は同じです。
+
+   | ファイル | 使い道 |
+   | --- | --- |
+   | `fuseji-chrome.zip` | リリースに添付する（配布ページのボタンから落ちてくる） |
+   | `fuseji-chrome-<版>.zip` | Chrome ウェブストアに提出する（[提出手順](chrome-store-release.md)）。リリースにも添付しておく |
+
+3. 画面が変わったら画像を作り直す（`npm run store:assets --workspace @fuseji/chrome`）。配布ページの説明・手順も直す
+4. PR を main にマージする。マージすると配布ページが作り直され、版の表示が新しくなるので、**続けてすぐリリースを作る**
+5. タグ `chrome-v<版>` のリリースを作り、zip を 2 つとも添付する
 
    ```bash
-   gh release create chrome-v0.1.0 packages/chrome/fuseji-chrome-0.1.0.zip --title "fuseji Chrome 拡張 0.1.0" --notes-file <リリースノート>
+   gh release create chrome-v0.2.0 packages/chrome/fuseji-chrome.zip packages/chrome/fuseji-chrome-0.2.0.zip --title "fuseji Chrome 拡張 0.2.0" --notes-file <リリースノート>
    ```
 
-リリースノートには、変更点と [インストール手順](https://github.com/nakamura226/fuseji/blob/main/docs/install-chrome.md) へのリンクを書きます。zip の中身は `manifest.json` が直下にある形（フォルダで包まない）なので、展開したフォルダをそのまま読み込めます。
+6. 配布ページのボタンから落ちてくる zip が新しい版になっていることを確かめる（展開して `manifest.json` の `version` を見る）
+
+リリースノートには、変更点と [配布ページ](https://nakamura226.github.io/fuseji/) へのリンクを書きます。
+
+既存のリリースの zip を差し替えるときは `gh release upload chrome-v<版> packages/chrome/fuseji-chrome.zip --clobber` です。
+
+利用者が更新するとき、前の zip がダウンロード フォルダに残っていると、新しい zip は `fuseji-chrome (1).zip` になり、展開したフォルダも `fuseji-chrome (1)` になります。配布ページの「新しい版に更新する」で、フォルダの名前は気にせず中身だけを入れ替えるよう案内しています。手順を変えるときはここも合わせて直してください。
 
 ## 検出ルールを変えるとき
 
