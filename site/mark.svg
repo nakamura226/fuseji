@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- fuseji のマーク：伏せ字のラベル [ ] の中を、ペンで往復してサッと塗る（配布ページのナビ・ファビコン） -->
+  <defs>
+    <filter id="rough" x="-10%" y="-30%" width="120%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0d1117" stroke="#3a4250" stroke-width="3"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#fff" stroke-width="9" d="M36 34 H 24 V 94 H 36 M92 34 H 104 V 94 H 92"/>
+    <path filter="url(#rough)" stroke="#3b82f6" stroke-width="10" d="M40 50 L 88 44 L 40 60 L 89 55 L 40 71 L 88 66 L 42 81 L 84 78"/>
+  </g>
+</svg>

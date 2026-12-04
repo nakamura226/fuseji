@@ -40,8 +40,9 @@ docs/
   images/              配布ページのインストール手順の図（npm run store:assets で作り直す）
 site/
   index.html, style.css  Chrome 拡張の配布ページ（GitHub Pages：https://nakamura226.github.io/fuseji/）。スクリプト・外部の読み込みなし
-  build.mjs            _site/ に組み立てる（版の番号を入れ、画像を store/assets・docs/images・icons から写し、外部の読み込みが無いか検査）
-  og.png               OG 画像（npm run store:assets で作り直す）
+  build.mjs            _site/ に組み立てる（版の番号を入れ、画像を site・store/assets・docs/images から写し、外部の読み込みが無いか検査）
+  og.png, demo.mp4, demo-poster.png, favicon-32.png, apple-touch-icon.png  生成物（npm run store:assets で作り直す。動画は ffmpeg が要る）
+  mark.svg             ロゴマーク（ファビコン）。ナビの index.html にも同じ図をインラインで置いている
 .github/workflows/pages.yml  配布ページのデプロイ（actions/deploy-pages）
 ```
 

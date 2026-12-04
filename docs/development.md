@@ -118,7 +118,7 @@ npm run build --workspace @fuseji/chrome
 
 ```bash
 npm run zip --workspace @fuseji/chrome           # zip を 2 つ作る（ストア提出用の fuseji-chrome-<version>.zip と、配布用の fuseji-chrome.zip）
-npm run store:assets --workspace @fuseji/chrome  # ストア用の画像、docs/images/ のインストール手順の図、site/og.png を作り直す
+npm run store:assets --workspace @fuseji/chrome  # ストア用の画像、docs/images/ のインストール手順の図、site/ の OG 画像・動画・ファビコンを作り直す（動画は ffmpeg が要る）
 npm run check:no-network --workspace @fuseji/chrome  # dist/ に通信が無いことを検査
 ```
 
@@ -131,7 +131,10 @@ Chrome 拡張は、配布ページ <https://nakamura226.github.io/fuseji/> か�
 | `site/index.html` | ページの本文。`{{version}}` は組み立てるときに `packages/chrome/package.json` の版に置き換わる |
 | `site/style.css` | 見た目。フォントは端末にあるものだけ |
 | `site/og.png` | OG 画像（1200×630）。`npm run store:assets --workspace @fuseji/chrome` で作り直す（`test/store/og-image.gen.ts`） |
-| `site/build.mjs` | `_site/` に組み立てる。画像は `packages/chrome/store/assets/`・`docs/images/`・`packages/chrome/icons/` から写す |
+| `site/demo.mp4`・`site/demo-poster.png` | ファーストビューの動画（元の文 → 確認ダイアログ → 伏せ字の結果）と最初の画面。拡張を読み込んだ Chromium で撮った静止画を ffmpeg でつなぐ（`test/store/demo-video.gen.ts`。`brew install ffmpeg` が要る） |
+| `site/mark.svg` | ロゴマーク（伏せ字のラベル `[ ]` の中をペンで塗る）。ファビコンに使い、ナビには同じ図をインラインで置いている。変えるときは両方直す |
+| `site/favicon-32.png`・`site/apple-touch-icon.png` | `mark.svg` を PNG にしたもの（`test/store/favicon.gen.ts`） |
+| `site/build.mjs` | `_site/` に組み立てる。画像は `site/`・`packages/chrome/store/assets/`・`docs/images/` から写す |
 
 ページは通信を足しません。スクリプト・外部のフォント・CDN・アクセス解析は使わず、CSP（`default-src 'none'`）で自分の画像と CSS だけを許しています。`site/build.mjs` は、外部を読み込む要素や、写していないファイルへの参照があると失敗します。
 
