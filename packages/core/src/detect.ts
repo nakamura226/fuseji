@@ -328,13 +328,18 @@ function findPhones(s: string): Raw[] {
   return out
 }
 
-const POSTAL_RE = /(〒\s?|郵便番号\s*[:：]?\s*)(\d{3}-?\d{4})(?![\d-])/g
+// 「郵便番号：」のほか、JSON の `"郵便番号": "…"` のようにキーと値に引用符が付いた形も受ける
+const POSTAL_RE = /(〒\s?|郵便番号"?\s*[:：]?\s*"?)(\d{3}-?\d{4})(?![\d-])/g
+// JSON・YAML の英語キー（zip / zipcode / zip_code / postal_code / postcode）。キー全体が一致するときだけ
+const POSTAL_KEY_RE = /(?<![A-Za-z0-9_])("?(?:zip_?code|zip|postal_?code|post_?code)"?\s*:\s*"?)(\d{3}-?\d{4})(?![\d-])/gi
 
 function findPostals(s: string): Raw[] {
   const out: Raw[] = []
-  for (const m of matches(POSTAL_RE, s)) {
-    const start = m.index + m[1]!.length
-    out.push({ kind: 'postal', start, end: start + m[2]!.length })
+  for (const re of [POSTAL_RE, POSTAL_KEY_RE]) {
+    for (const m of matches(re, s)) {
+      const start = m.index + m[1]!.length
+      out.push({ kind: 'postal', start, end: start + m[2]!.length })
+    }
   }
   return out
 }
@@ -412,11 +417,28 @@ const NAME_SUFFIX_RE = new RegExp(
     `(様(?![々子式相態])|さん|氏(?![名族])|殿(?![下堂様方]))`,
   'g',
 )
+const JA_CHAR = `(?:${KANJI}|${HIRA}|${KATA})`
+// 「氏名：」のほか、JSON の `"氏名": "…"` のようにキーと値に引用符が付いた形も受ける
 const NAME_LABEL_RE = new RegExp(
-  `(?:氏名|お名前|名前|担当者?|宛名|ご担当)\\s*[:：]\\s*` +
-    `((?:${KANJI}|${HIRA}|${KATA}){2,6}(?: (?:${KANJI}|${HIRA}|${KATA}){1,6})?)`,
+  `(?:氏名|お名前|名前|担当者?|宛名|ご担当)"?\\s*[:：]\\s*"?` +
+    `(${JA_CHAR}{2,6}(?: ${JA_CHAR}{1,6})?)`,
   'g',
 )
+/**
+ * JSON の英語キーの人名（"name": "田中太郎" など）。誤検知を抑えるため、
+ * キーは引用符で囲まれた人名用のものだけ、値は引用符の中が日本語の文字だけ（姓名の間の空白 1 つまで）のときだけにする。
+ */
+const NAME_KEY_RE = new RegExp(
+  `"(?:name|full_?name|(?:customer|user|contact|person|member|client|staff|employee|applicant|recipient)_?name|` +
+    `(?:last|first|family|given|middle)_?name|(?:name_?)?kana|kana_?name)"\\s*:\\s*"` +
+    `(${JA_CHAR}{1,8}(?: ${JA_CHAR}{1,8})?)"`,
+  'gi',
+)
+/** 人名用のキーの値に入っていても人名ではない語（「未設定」「ユーザー」など） */
+const NAME_VALUE_STOPWORDS = new Set([
+  '設定', '未設定', '不明', 'なし', '無し', '未入力', '名無し', '匿名', 'テスト', 'サンプル', 'ダミー',
+  'ゲスト', 'デフォルト', '管理者', '一般', '本人', '代理人', '法人', '個人',
+])
 
 function isStopName(name: string, suffix: string): boolean {
   if (NAME_STOPWORDS.has(name)) return true
@@ -439,7 +461,14 @@ function findNames(s: string): Raw[] {
   for (const m of matches(NAME_LABEL_RE, s)) {
     const name = m[1]!
     const start = m.index + m[0].length - name.length
-    if (NAME_STOPWORDS.has(name)) continue
+    if (NAME_STOPWORDS.has(name) || NAME_VALUE_STOPWORDS.has(name)) continue
+    out.push({ kind: 'name', start, end: start + name.length, value: name.replace(/ /g, '') })
+  }
+  for (const m of matches(NAME_KEY_RE, s)) {
+    const name = m[1]!
+    // 末尾の閉じ引用符の直前まで
+    const start = m.index + m[0].length - 1 - name.length
+    if (NAME_STOPWORDS.has(name) || NAME_VALUE_STOPWORDS.has(name)) continue
     out.push({ kind: 'name', start, end: start + name.length, value: name.replace(/ /g, '') })
   }
   return out
@@ -598,10 +627,64 @@ export function mask(
   let pos = 0
   for (const f of label(findings)) {
     if (keep.has(f.label)) continue
-    out += text.slice(pos, f.start) + f.label
+    // JSON の引用符の無い値（数値）なら、引用符付きにして JSON として読めるままにする
+    const replacement = isBareJsonValue(text, f.start, f.end) ? `"${f.label}"` : f.label
+    out += text.slice(pos, f.start) + replacement
     pos = f.end
   }
   return out + text.slice(pos)
+}
+
+const isSpace = (c: string | undefined) => c === ' ' || c === '\t' || c === '\n' || c === '\r'
+
+/** 位置 i から前へ空白を飛ばした位置 */
+function skipSpaceBack(text: string, i: number): number {
+  while (i > 0 && isSpace(text[i - 1])) i--
+  return i
+}
+
+/** JSON の配列の中か：直前を `,` で区切られた値（数値・文字列・true/false/null）を遡って `[` に着けば真 */
+function insideJsonArray(text: string, i: number): boolean {
+  const limit = Math.max(0, i - 10_000)
+  for (;;) {
+    i = skipSpaceBack(text, i)
+    if (i <= limit) return false
+    const c = text[i - 1]
+    if (c === '[') return true
+    if (c !== ',') return false
+    i = skipSpaceBack(text, i - 1)
+    if (text[i - 1] === '"') {
+      // 文字列の値：同じ行の中で、エスケープされていない開き引用符まで戻る
+      let j = i - 2
+      while (j >= limit && !(text[j] === '"' && text[j - 1] !== '\\')) {
+        if (text[j] === '\n') return false
+        j--
+      }
+      if (j < limit) return false
+      i = j
+    } else {
+      const start = i
+      while (i > limit && /[0-9A-Za-z.+-]/.test(text[i - 1]!)) i--
+      const token = text.slice(i, start)
+      if (!/^(?:-?\d[\d.eE+-]*|true|false|null)$/.test(token)) return false
+    }
+  }
+}
+
+/**
+ * [start, end) が JSON の引用符の無い値の位置か。
+ * 直後（空白を除く）が `,` `}` `]` のいずれかで、直前が `"key":`（キーは引用符付き）か、配列の要素であること。
+ * CSV（`1,123456789018,…`）・文章（`電話: 090…`）・YAML（`tel: 090…`）には当たらない。
+ */
+export function isBareJsonValue(text: string, start: number, end: number): boolean {
+  let j = end
+  while (j < text.length && isSpace(text[j])) j++
+  if (j >= text.length || !',}]'.includes(text[j]!)) return false
+  const i = skipSpaceBack(text, start)
+  const before = text[i - 1]
+  if (before === ':') return text[skipSpaceBack(text, i - 1) - 1] === '"'
+  if (before === '[' || before === ',') return insideJsonArray(text, start)
+  return false
 }
 
 /**

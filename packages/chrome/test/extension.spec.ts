@@ -331,3 +331,35 @@ test.describe('大量の検出（CSV ログなど）', () => {
     expect(v.split('\n')[10000]).toBe('9999,[電話番号_10000],[メール_10000]')
   })
 })
+
+test.describe('JSON', () => {
+  test('JSON を貼って「伏せ字にして貼り付け」すると、結果は JSON として読める', async ({ page }) => {
+    await open(page)
+    const json = JSON.stringify(
+      [
+        { 氏名: '山田 太郎', tel: '090-1234-5678', email: 'taro@acme.co.jp', zip: '100-0001' },
+        { name: '田中花子', tel: '03-1234-5678', email: 'hanako@acme.co.jp', birthday: '1990-04-01' },
+      ],
+      null,
+      2,
+    )
+      // 引用符の無い数値（オブジェクトの値と配列の要素）も入れる
+      .replace('"zip": "100-0001"', '"zip": "100-0001",\n    "mynumber": 123456789018,\n    "cards": [4111111111111111, 1]')
+    await paste(page, '#ta', json)
+    await (await Dialog.wait(page)).click('mask')
+    await dialogGone(page)
+    const v = await value.ta(page)
+    expect(v).not.toContain('acme')
+    expect(JSON.parse(v)).toEqual([
+      {
+        氏名: '[氏名_1]',
+        tel: '[電話番号_1]',
+        email: '[メール_1]',
+        zip: '[郵便番号_1]',
+        mynumber: '[マイナンバー_1]',
+        cards: ['[カード番号_1]', 1],
+      },
+      { name: '[氏名_2]', tel: '[電話番号_2]', email: '[メール_2]', birthday: '[生年月日_1]' },
+    ])
+  })
+})

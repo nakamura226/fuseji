@@ -1,0 +1,68 @@
+# Chrome ウェブストアへの提出手順
+
+提出はデベロッパー アカウントの持ち主が手で行います。このフォルダには提出に使う文書と画像があります。
+
+| ファイル | 内容 |
+| --- | --- |
+| `listing.md` | 掲載情報（概要・詳細な説明・カテゴリ・審査用の回答） |
+| `privacy-policy.md` | プライバシーポリシー（公開 URL は下記） |
+| `assets/` | スクリーンショットとプロモーション タイル |
+
+## 1. 事前準備（初回だけ）
+
+- [ ] [Chrome Web Store デベロッパー ダッシュボード](https://chrome.google.com/webstore/devconsole) でデベロッパー登録（登録料 5 米ドル、1 回のみ）
+- [ ] アカウントの連絡先メールを確認済みにする（未確認だと公開できません）
+- [ ] プライバシーポリシーの公開 URL が開けることを確認する（main にマージ後）：
+  `https://github.com/nakamura226/fuseji/blob/main/packages/chrome/store/privacy-policy.md`
+
+## 2. パッケージを作る
+
+リポジトリ直下で：
+
+```bash
+npm ci
+```
+
+```bash
+npm test --workspace @fuseji/chrome
+```
+
+```bash
+npm run zip --workspace @fuseji/chrome
+```
+
+`packages/chrome/fuseji-chrome-<version>.zip` ができます（ビルド → 通信チェック → zip）。バージョンは `packages/chrome/package.json` の `version` です。2 回目以降の提出では必ず上げてください（同じ版は受け付けられません）。
+
+## 3. ダッシュボードで入力する
+
+「新しいアイテム」から zip をアップロードし、各タブを `listing.md` のとおりに埋めます。
+
+**ストアの掲載情報**
+- [ ] 説明：`listing.md` の「詳細な説明」
+- [ ] カテゴリ：仕事効率化 / 言語：日本語
+- [ ] ストアアイコン：`icons/128.png`
+- [ ] スクリーンショット：`assets/screenshot-1〜4`
+- [ ] プロモーション タイル（小）：`assets/promo-small.png`
+- [ ] 公式 URL：なし／ホームページ URL：`https://github.com/nakamura226/fuseji`
+- [ ] サポート URL：`https://github.com/nakamura226/fuseji/issues`
+
+**プライバシーへの取り組み**
+- [ ] 単一用途の説明：`listing.md` の「単一用途の説明」
+- [ ] 権限の理由（`storage`・ホスト権限）：`listing.md` の「権限の理由」
+- [ ] リモートコード：使用しない
+- [ ] データの使用：`listing.md` の「データの使用」のとおりに申告し、3 つの遵守事項にチェック
+- [ ] プライバシーポリシー URL：上記の公開 URL
+
+**配布**
+- [ ] 公開範囲：公開（最初は「限定公開」にしてリンクを知っている人だけで試す方法もあります）
+- [ ] 地域：すべて（日本だけにしてもよい）
+
+## 4. 審査に出す
+
+「審査用に送信」を押します。審査は通常数日かかります。content script を特定サイトに注入する拡張は、審査が長めになることがあります。
+却下されたときは、メールで届く理由（違反ポリシー名）を確認し、`listing.md` の該当する回答を直して再提出します。
+
+## 公開後
+
+- `packages/chrome/README.md` のインストール手順にストアのリンクを足す
+- 不具合報告は GitHub Issues で受ける

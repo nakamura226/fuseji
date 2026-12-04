@@ -30,7 +30,7 @@ packages/
     src/options/     設定画面
     scripts/         build.mjs（esbuild → dist/）、check-no-network.mjs（成果物に通信が無いことの検査）
     test/            Playwright（拡張を読み込んだ Chromium。3 サイトへのリクエストはテストページで応答）
-    store/           ストア用のプライバシーポリシー・説明文の下書き
+    store/           ストア提出用の掲載情報・プライバシーポリシー・画像（assets/）と提出手順（README.md）
 ```
 
 検出ルールの追加・修正は `packages/core/src/detect.ts` で行う。`hooks/register.ts` や `packages/chrome` に判定ロジックを書かない。

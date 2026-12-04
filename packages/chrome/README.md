@@ -113,11 +113,27 @@ npm run build --workspace @fuseji/chrome
 | 強 | API キー・秘密鍵 | `sk-`、`sk-ant-`、`ghp_` などの GitHub トークン、`github_pat_`、`AKIA`/`ASIA`、`xox[abprs]-`、`-----BEGIN ... PRIVATE KEY-----`、JWT |
 | 強 | 口座番号 | 「口座」「普通」「当座」「支店」の近くの 7 桁 |
 | 中 | 電話番号 | 携帯・固定・0120/0800・`+81`。ハイフン有無・全角数字・全角ハイフン対応 |
-| 中 | 郵便番号 | `〒` 付き、または「郵便番号」ラベル付き |
+| 中 | 郵便番号 | `〒` 付き、または「郵便番号」ラベル付き（JSON のキーも可。下記） |
 | 中 | 住所 | 都道府県名（47 件）＋市区町村＋番地が続く場合のみ |
 | 中 | メール | `example.com` / `example.jp` / `test.com` などのプレースホルダーは除外 |
-| 中 | 生年月日 | 「生年月日」「誕生日」などのラベル近くの日付（西暦・和暦） |
-| 弱 | 人名 | 「様」「さん」「氏」「殿」の直前、または「氏名：」「名前：」「担当：」の直後の 2〜6 文字。「皆様」「仕様」などは除外 |
+| 中 | 生年月日 | 「生年月日」「誕生日」などのラベル近くの日付（西暦・和暦。JSON のキーも可。下記） |
+| 弱 | 人名 | 「様」「さん」「氏」「殿」の直前、または「氏名：」「名前：」「担当：」の直後（JSON のキーも可。下記）の 2〜6 文字。「皆様」「仕様」などは除外 |
+
+### JSON での扱い
+
+- 電話番号・メール・マイナンバー・カード・API キー・住所は、値が引用符の中でも、数値のまま書かれていても検出します。
+- ラベルを手がかりにする種類（人名・郵便番号・生年月日）は、JSON のキーもラベルとして扱います。キーと値の引用符、コロンの前後の空白があっても当たります。
+
+| 種類 | 日本語のキー | 英語のキー（大文字小文字・`_` の有無は問わない） |
+| --- | --- | --- |
+| 人名 | `"氏名"` `"お名前"` `"名前"` `"担当"` `"担当者"` `"宛名"` | `name` `full_name` `last_name` `first_name` `family_name` `given_name` `customer_name` `user_name` `contact_name` など、`kana` `name_kana`。**値が日本語の文字（漢字・かな）だけのときに限ります**。`"name": "README"` のような英字やファイル名、「未設定」「ユーザー」などの一般語は検出しません |
+| 郵便番号 | `"郵便番号"` | `zip` `zipcode` `zip_code` `postal_code` `postcode`。値が `123-4567` か `1234567` の形のときだけ |
+| 生年月日 | `"生年月日"` `"誕生日"` | `birthday` `birth_date` `date_of_birth` `dob` など（キーに birth か DOB を含むもの） |
+
+伏せ字にした結果は、そのまま JSON として読めます。
+- 文字列の値は引用符の中だけを置き換えます（`"tel": "[電話番号_1]"`）。
+- 引用符の無い数値は、引用符付きのラベルにします（`"mynumber": 123456789018` → `"mynumber": "[マイナンバー_1]"`、`[4111111111111111, 1]` → `["[カード番号_1]", 1]`）。値の型は数値から文字列に変わります。
+- 引用符を付けるのは、JSON の値の位置（直前が `"キー":` か配列の `[` `,`、直後が `,` `}` `]`）にあるときだけです。CSV（`1,123456789018,…`）、文章（`電話: 090…`）、YAML（`tel: 090…`）では付けません。
 
 ## 既知の限界
 
@@ -126,6 +142,8 @@ npm run build --workspace @fuseji/chrome
   - 画像・ファイルの添付（ファイルの中身も見ません）
   - キーボードからの手入力、IME の変換結果
   - ブラウザの自動入力、他の拡張機能が入れたテキスト
+- JSON の数値を伏せ字にすると、値の型が数値から文字列（`"[マイナンバー_1]"`）に変わります。型を前提にした処理にそのまま使う場合は注意してください。
+- JSON の英語キーの人名は、値が日本語の文字だけのものに限ります。ローマ字の氏名（`"name": "Taro Yamada"`）は検出しません。
 - **人名は取りこぼしが多い**：辞書を使っていないため、敬称もラベルも付いていない人名（「田中が言うには」）は検出できません。逆に「大家さん」のような敬称付きの一般語を人名と誤検知することがあります。
 - **サイトの更新で挿入が壊れる可能性があります。** 各サイトの入力欄（claude.ai・chatgpt.com は ProseMirror、gemini.google.com は Quill）に合わせて、合成した paste イベントを送り直す方法で挿入しています。入力欄の仕組みが変わると入らなくなることがあります。その場合は「入力欄に挿入できませんでした」と表示し、コピーで貼り直せるようにしています（黙って捨てることはありません）。
 - textarea の入力欄に 2 万文字を超える文を入れるときは、速度のためブラウザの通常の入力としてではなく直接書き換えるので、Ctrl+Z / ⌘Z で取り消せません（claude.ai などの contenteditable の入力欄は対象外で、取り消せます）。
@@ -178,14 +196,15 @@ packages/chrome/
   scripts/build.mjs       dist/ へのビルド（esbuild）
   scripts/check-no-network.mjs  成果物に通信が無いことの検査
   test/                   Playwright のテスト（拡張を読み込んだ Chromium で実行）
-  store/                  Chrome ウェブストア用の文書の下書き
+  store/                  Chrome ウェブストア用の文書・画像と提出手順（store/README.md）
 ```
 
 ```bash
 npm run build --workspace @fuseji/chrome      # dist/ にビルド
 npm test --workspace @fuseji/chrome           # ビルド → 通信チェック → Playwright
 npm run typecheck --workspace @fuseji/chrome
-npm run zip --workspace @fuseji/chrome        # ストア提出用の zip
+npm run zip --workspace @fuseji/chrome        # ストア提出用の zip（fuseji-chrome-<version>.zip）
+npm run store:assets --workspace @fuseji/chrome  # ストア用のスクリーンショット・タイルを store/assets/ に作る
 ```
 
 Playwright のテストは、拡張を読み込んだ Chromium で、claude.ai・chatgpt.com・gemini.google.com へのリクエストをすべてテストページで応答して行います（実サイトには接続しません）。
