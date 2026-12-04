@@ -8,6 +8,7 @@ fuseji は npm workspaces のモノレポです。Claude Code 版（mod）と Ch
 | [検出するもの](detection.md) | 検出ルールの仕様（利用者向け。ルールを変えたらここを直す） |
 | [Chrome 拡張の手動確認チェックリスト](chrome-manual-test.md) | 実サイト（claude.ai など）での確認項目 |
 | [Chrome ウェブストアへの提出手順](chrome-store-release.md) | 限定公開での提出 |
+| [Chrome 拡張を GitHub からインストールする](install-chrome.md) | 利用者向けのインストール手順（リリースの zip を使う） |
 
 ## 構成
 
@@ -29,7 +30,7 @@ packages/
     src/options/           設定画面
     scripts/               build.mjs（→ dist/）、check-no-network.mjs（成果物に通信が無いことの検査）
     test/                  Playwright（拡張を読み込んだ Chromium で実行）
-    test/store/            ストア用画像の生成（npm run store:assets）
+    test/store/            ストア用画像とインストール手順の図の生成（npm run store:assets）
     store/                 ストアの掲載情報・プライバシーポリシー・画像
 docs/                      ドキュメント
 ```
@@ -115,9 +116,32 @@ npm run build --workspace @fuseji/chrome
 
 ```bash
 npm run zip --workspace @fuseji/chrome           # ストア提出用の zip（fuseji-chrome-<version>.zip）
-npm run store:assets --workspace @fuseji/chrome  # ストア用のスクリーンショット・タイルを作り直す
+npm run store:assets --workspace @fuseji/chrome  # ストア用の画像と docs/images/ のインストール手順の図を作り直す
 npm run check:no-network --workspace @fuseji/chrome  # dist/ に通信が無いことを検査
 ```
+
+## GitHub のリリースで Chrome 拡張を配る
+
+利用者は [インストール手順](install-chrome.md) のとおり、リリースに添付した zip から入れます。新しい版を出すときは：
+
+1. `packages/chrome/package.json` の `version` を上げる（manifest の版はビルド時にここから入る）
+2. テストを通し、zip を作る
+
+   ```bash
+   npm test
+   ```
+
+   ```bash
+   npm run zip --workspace @fuseji/chrome
+   ```
+
+3. main にマージした状態で、タグ `chrome-v<版>` のリリースを作り、zip を添付する
+
+   ```bash
+   gh release create chrome-v0.1.0 packages/chrome/fuseji-chrome-0.1.0.zip --title "fuseji Chrome 拡張 0.1.0" --notes-file <リリースノート>
+   ```
+
+リリースノートには、変更点と [インストール手順](https://github.com/nakamura226/fuseji/blob/main/docs/install-chrome.md) へのリンクを書きます。zip の中身は `manifest.json` が直下にある形（フォルダで包まない）なので、展開したフォルダをそのまま読み込めます。
 
 ## 検出ルールを変えるとき
 
