@@ -2,7 +2,7 @@
 // - screenshot-*.png：1280×800（上に説明の帯、下に拡張を読み込んだ Chromium の画面）
 // - promo-small.png：440×280 のプロモーション タイル
 // 画面は架空の汎用チャット画面で、実在のサービスの見た目は使わない。値はすべてダミー。
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -12,6 +12,8 @@ import { DIST, Dialog, extensionId } from '../helpers'
 import { CHAT, FONT, SAMPLE } from './scene'
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'store', 'assets')
+const SITE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'site')
+const MONO = `ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace`
 const W = 1280
 const BAND = 120
 const H = 800 - BAND
@@ -103,22 +105,22 @@ test('store assets', async () => {
   await compose(composer4, await options.screenshot(), '外部送信なし。設定もこの端末の中だけ', '有効にするサイト・検出する種類・許可リストを自由に設定。要求する権限は設定の保存だけです', 'screenshot-4-options.png')
   await composer4.close()
 
-  // プロモーション タイル 440×280
+  // プロモーション タイル 440×280。配布ページ・OG 画像と同じ暗い地に、ロゴ（site/mark.svg）と等幅の文字
+  const mark = readFileSync(join(SITE, 'mark.svg'), 'utf8').replace('<svg ', '<svg class="mark" ')
   const tile = await ctx.newPage()
   await tile.setViewportSize({ width: 440, height: 280 })
   await tile.setContent(`<!doctype html><meta charset="utf-8"><style>
-    body { margin: 0; width: 440px; height: 280px; overflow: hidden; background: #1f6feb; color: #fff; font-family: ${FONT};
+    body { margin: 0; width: 440px; height: 280px; overflow: hidden; color: #fff; font-family: ${FONT};
+      background: #0d1117; background-image: radial-gradient(ellipse 80% 70% at 15% 0%, rgba(47,129,247,.24), transparent 70%);
       display: flex; flex-direction: column; justify-content: center; padding: 0 36px; box-sizing: border-box }
-    .row { display: flex; align-items: center; gap: 16px } h1 { margin: 0; font-size: 40px; font-weight: 800 }
-    small { font-size: 18px; opacity: .85; margin-left: 4px }
-    p { margin: 18px 0 0; font-size: 19px; font-weight: 700; line-height: 1.5 }
-    .bar { display: inline-block; width: 64px; height: 18px; background: #0d1117; border-radius: 3px; vertical-align: -2px }
+    .logo { display: flex; align-items: center; gap: 14px } .mark { width: 60px; height: 60px }
+    .wordmark { display: inline-flex; align-items: center; font: 700 40px/1 ${MONO}; letter-spacing: -.03em }
+    .wordmark i { display: inline-block; width: .5em; height: .95em; margin-left: .1em; background: #2f81f7 }
+    p { margin: 22px 0 0; font-size: 20px; font-weight: 800; line-height: 1.5 }
+    .lab { font: 700 15px ${MONO}; background: #1f6feb; border-radius: 5px; padding: 2px 7px; vertical-align: 2px; margin-left: 4px }
   </style>
-  <div class="row"><svg width="72" height="72" viewBox="0 0 128 128"><rect x="4" y="4" width="120" height="120" rx="26" fill="#fff"/>
-    <rect x="26" y="34" width="76" height="10" rx="5" fill="#1f6feb"/><rect x="26" y="59" width="22" height="10" rx="5" fill="#1f6feb"/>
-    <rect x="54" y="54" width="48" height="20" rx="4" fill="#0d1117"/><rect x="26" y="84" width="56" height="10" rx="5" fill="#1f6feb"/></svg>
-    <h1>fuseji<small>伏せ字</small></h1></div>
-  <p>AI チャットへの個人情報の<br>うっかり貼り付けを防ぐ <span class="bar"></span></p>`)
+  <div class="logo">${mark}<span class="wordmark">fuseji<i></i></span></div>
+  <p>AI チャットへの個人情報の<br>うっかり貼り付けを防ぐ<span class="lab">[伏せ字]</span></p>`)
   await tile.screenshot({ path: join(OUT, 'promo-small.png') })
 
   await ctx.close()
