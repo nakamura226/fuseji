@@ -1,6 +1,7 @@
 // 配布ページ（GitHub Pages）を _site/ に組み立てる：node site/build.mjs
 // - site/ のページに、拡張の版を入れる（packages/chrome/package.json の version）
 // - 画像は元の場所（store/assets・docs/images・icons）から写す。npm run store:assets で作り直したものがそのまま載る
+// - ファーストビューの動画 demo.mp4 と demo-poster.png も npm run store:assets で作る（test/store/demo-video.gen.ts）
 // - ページが外部のものを読み込んでいないこと、参照している画像がそろっていることを確かめる
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -17,8 +18,11 @@ const { version } = JSON.parse(readFileSync(join(CHROME, 'package.json'), 'utf8'
 const FILES = {
   'style.css': join(SITE, 'style.css'),
   'og.png': join(SITE, 'og.png'),
-  'images/icon-32.png': join(CHROME, 'icons', '32.png'),
-  'images/icon-128.png': join(CHROME, 'icons', '128.png'),
+  'demo.mp4': join(SITE, 'demo.mp4'),
+  'demo-poster.png': join(SITE, 'demo-poster.png'),
+  'mark.svg': join(SITE, 'mark.svg'),
+  'favicon-32.png': join(SITE, 'favicon-32.png'),
+  'apple-touch-icon.png': join(SITE, 'apple-touch-icon.png'),
   'images/screenshot-1-dialog.png': join(CHROME, 'store', 'assets', 'screenshot-1-dialog.png'),
   'images/screenshot-2-masked.png': join(CHROME, 'store', 'assets', 'screenshot-2-masked.png'),
   'images/screenshot-3-many.png': join(CHROME, 'store', 'assets', 'screenshot-3-many.png'),
@@ -45,7 +49,7 @@ for (const [re, what] of external) if (re.test(html)) errors.push(`index.html �
 if (/@import|url\(\s*["']?\s*(?:https?:)?\/\//i.test(css)) errors.push('style.css が外部のものを読み込んでいます')
 
 // ページが参照するローカルのファイルが、すべて FILES にあること
-for (const m of `${html}`.matchAll(/\b(?:src|href)="([^"#:]+)"/g)) {
+for (const m of `${html}`.matchAll(/\b(?:src|href|poster)="([^"#:]+)"/g)) {
   const ref = m[1]
   if (ref === './' || ref.endsWith('/')) continue
   if (!(ref in FILES)) errors.push(`index.html が参照する ${ref} を写していません（build.mjs の FILES に足す）`)
