@@ -328,13 +328,18 @@ function findPhones(s: string): Raw[] {
   return out
 }
 
-const POSTAL_RE = /(〒\s?|郵便番号\s*[:：]?\s*)(\d{3}-?\d{4})(?![\d-])/g
+// 「郵便番号：」のほか、JSON の `"郵便番号": "…"` のようにキーと値に引用符が付いた形も受ける
+const POSTAL_RE = /(〒\s?|郵便番号"?\s*[:：]?\s*"?)(\d{3}-?\d{4})(?![\d-])/g
+// JSON・YAML の英語キー（zip / zipcode / zip_code / postal_code / postcode）。キー全体が一致するときだけ
+const POSTAL_KEY_RE = /(?<![A-Za-z0-9_])("?(?:zip_?code|zip|postal_?code|post_?code)"?\s*:\s*"?)(\d{3}-?\d{4})(?![\d-])/gi
 
 function findPostals(s: string): Raw[] {
   const out: Raw[] = []
-  for (const m of matches(POSTAL_RE, s)) {
-    const start = m.index + m[1]!.length
-    out.push({ kind: 'postal', start, end: start + m[2]!.length })
+  for (const re of [POSTAL_RE, POSTAL_KEY_RE]) {
+    for (const m of matches(re, s)) {
+      const start = m.index + m[1]!.length
+      out.push({ kind: 'postal', start, end: start + m[2]!.length })
+    }
   }
   return out
 }
@@ -412,11 +417,28 @@ const NAME_SUFFIX_RE = new RegExp(
     `(様(?![々子式相態])|さん|氏(?![名族])|殿(?![下堂様方]))`,
   'g',
 )
+const JA_CHAR = `(?:${KANJI}|${HIRA}|${KATA})`
+// 「氏名：」のほか、JSON の `"氏名": "…"` のようにキーと値に引用符が付いた形も受ける
 const NAME_LABEL_RE = new RegExp(
-  `(?:氏名|お名前|名前|担当者?|宛名|ご担当)\\s*[:：]\\s*` +
-    `((?:${KANJI}|${HIRA}|${KATA}){2,6}(?: (?:${KANJI}|${HIRA}|${KATA}){1,6})?)`,
+  `(?:氏名|お名前|名前|担当者?|宛名|ご担当)"?\\s*[:：]\\s*"?` +
+    `(${JA_CHAR}{2,6}(?: ${JA_CHAR}{1,6})?)`,
   'g',
 )
+/**
+ * JSON の英語キーの人名（"name": "田中太郎" など）。誤検知を抑えるため、
+ * キーは引用符で囲まれた人名用のものだけ、値は引用符の中が日本語の文字だけ（姓名の間の空白 1 つまで）のときだけにする。
+ */
+const NAME_KEY_RE = new RegExp(
+  `"(?:name|full_?name|(?:customer|user|contact|person|member|client|staff|employee|applicant|recipient)_?name|` +
+    `(?:last|first|family|given|middle)_?name|(?:name_?)?kana|kana_?name)"\\s*:\\s*"` +
+    `(${JA_CHAR}{1,8}(?: ${JA_CHAR}{1,8})?)"`,
+  'gi',
+)
+/** 人名用のキーの値に入っていても人名ではない語（「未設定」「ユーザー」など） */
+const NAME_VALUE_STOPWORDS = new Set([
+  '設定', '未設定', '不明', 'なし', '無し', '未入力', '名無し', '匿名', 'テスト', 'サンプル', 'ダミー',
+  'ゲスト', 'デフォルト', '管理者', '一般', '本人', '代理人', '法人', '個人',
+])
 
 function isStopName(name: string, suffix: string): boolean {
   if (NAME_STOPWORDS.has(name)) return true
@@ -439,7 +461,14 @@ function findNames(s: string): Raw[] {
   for (const m of matches(NAME_LABEL_RE, s)) {
     const name = m[1]!
     const start = m.index + m[0].length - name.length
-    if (NAME_STOPWORDS.has(name)) continue
+    if (NAME_STOPWORDS.has(name) || NAME_VALUE_STOPWORDS.has(name)) continue
+    out.push({ kind: 'name', start, end: start + name.length, value: name.replace(/ /g, '') })
+  }
+  for (const m of matches(NAME_KEY_RE, s)) {
+    const name = m[1]!
+    // 末尾の閉じ引用符の直前まで
+    const start = m.index + m[0].length - 1 - name.length
+    if (NAME_STOPWORDS.has(name) || NAME_VALUE_STOPWORDS.has(name)) continue
     out.push({ kind: 'name', start, end: start + name.length, value: name.replace(/ /g, '') })
   }
   return out

@@ -339,3 +339,138 @@ describe('仕様の確認（拡張で使うケース）', () => {
     expect(kinds('神奈川県横浜市西区で開催')).toEqual([])
   })
 })
+
+describe('JSON', () => {
+  /** JSON のオブジェクト 1 行。値は文字列（数値にしたいときは raw に渡す） */
+  const obj = (fields: Record<string, string>, raw: Record<string, string> = {}) =>
+    JSON.stringify(fields).replace(/}$/, Object.entries(raw).map(([k, v]) => `,"${k}":${v}`).join('') + '}')
+
+  describe('引用符の中の値（ラベル不要の種類）', () => {
+    test('電話・メール・マイナンバー・カード・住所', () => {
+      const text = obj({
+        tel: '090-1234-5678',
+        email: 'taro@acme.co.jp',
+        my_number: '123456789018',
+        card: '4111111111111111',
+        address: '東京都千代田区千代田1-1',
+      })
+      expect(found(text)).toEqual([
+        'phone:090-1234-5678',
+        'email:taro@acme.co.jp',
+        'mynumber:123456789018',
+        'card:4111111111111111',
+        'address:東京都千代田区千代田1-1',
+      ])
+    })
+
+    test('API キー', () => {
+      const key = ['gh', 'p_', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('')
+      expect(found(obj({ token: key }))).toEqual([`secret:${key}`])
+    })
+
+    test('数値のまま書かれたマイナンバー・電話', () => {
+      expect(kinds(obj({}, { mynumber: '123456789018' }).replace('{,', '{'))).toEqual(['mynumber'])
+    })
+
+    test('整形された（インデント・改行付きの）JSON', () => {
+      const text = JSON.stringify({ customer: { tel: '03-1234-5678', mail: 'hanako@acme.co.jp' } }, null, 2)
+      expect(kinds(text)).toEqual(['phone', 'email'])
+    })
+  })
+
+  describe('日本語のキー', () => {
+    test('"氏名" "お名前" "名前" "担当"', () => {
+      expect(found(obj({ 氏名: '山田 太郎' }))).toEqual(['name:山田 太郎'])
+      expect(found(obj({ お名前: '田中' }))).toEqual(['name:田中'])
+      expect(found('{ "名前" : "佐藤はなこ" }')).toEqual(['name:佐藤はなこ'])
+      expect(found(obj({ 担当: '鈴木' }))).toEqual(['name:鈴木'])
+    })
+
+    test('"郵便番号"', () => {
+      expect(found(obj({ 郵便番号: '100-0001' }))).toEqual(['postal:100-0001'])
+      expect(found('{"郵便番号": "1000001"}')).toEqual(['postal:1000001'])
+    })
+
+    test('"生年月日" "誕生日"（西暦・和暦）', () => {
+      expect(found(obj({ 生年月日: '1990-04-01' }))).toEqual(['birthday:1990-04-01'])
+      expect(found(obj({ 誕生日: '平成2年4月1日' }))).toEqual(['birthday:平成2年4月1日'])
+    })
+  })
+
+  describe('英語のキー', () => {
+    test('人名：name / full_name / customer_name など（値が日本語のときだけ）', () => {
+      expect(found(obj({ name: '田中太郎' }))).toEqual(['name:田中太郎'])
+      expect(found(obj({ full_name: '山田 花子' }))).toEqual(['name:山田 花子'])
+      expect(found(obj({ customerName: 'サトウ' }))).toEqual(['name:サトウ'])
+      expect(found(obj({ last_name: '高橋', first_name: 'はなこ' }))).toEqual(['name:高橋', 'name:はなこ'])
+    })
+
+    test('郵便番号：zip / zipcode / postal_code / postcode', () => {
+      expect(found(obj({ zip: '100-0001' }))).toEqual(['postal:100-0001'])
+      expect(found(obj({ zipcode: '1000001' }))).toEqual(['postal:1000001'])
+      expect(found(obj({ postal_code: '150-0002' }))).toEqual(['postal:150-0002'])
+      expect(found(obj({ postCode: '150-0002' }))).toEqual(['postal:150-0002'])
+    })
+
+    test('生年月日：birthday / birth_date / date_of_birth / dob', () => {
+      expect(found(obj({ birthday: '1990-04-01' }))).toEqual(['birthday:1990-04-01'])
+      expect(found(obj({ birth_date: '1985/12/03' }))).toEqual(['birthday:1985/12/03'])
+      expect(found(obj({ dateOfBirth: '2001-02-03' }))).toEqual(['birthday:2001-02-03'])
+      expect(found(obj({ dob: '1970-01-01' }))).toEqual(['birthday:1970-01-01'])
+    })
+  })
+
+  describe('伏せ字にした結果', () => {
+    test('値が文字列なら、伏せ字にしても JSON として読める', () => {
+      const text = JSON.stringify(
+        { 氏名: '山田 太郎', name: '田中太郎', tel: '090-1234-5678', zip: '100-0001', birthday: '1990-04-01', note: 'メモ' },
+        null,
+        2,
+      )
+      const masked = mask(text, detect(text))
+      expect(JSON.parse(masked)).toEqual({
+        氏名: '[氏名_1]',
+        name: '[氏名_2]',
+        tel: '[電話番号_1]',
+        zip: '[郵便番号_1]',
+        birthday: '[生年月日_1]',
+        note: 'メモ',
+      })
+    })
+
+    // 方針を相談中：引用符の無い数値（"mynumber": 123456789018）を伏せ字にすると
+    // [マイナンバー_1] が引用符なしで入り、JSON として読めなくなる
+    test.todo('引用符の無い数値を伏せ字にしても JSON として読める')
+  })
+
+  describe('陰性', () => {
+    test('一般語・ファイル名・英字の name は人名にしない', () => {
+      expect(kinds(obj({ name: 'README' }))).toEqual([])
+      expect(kinds(obj({ name: 'fuseji-chrome' }))).toEqual([])
+      expect(kinds(obj({ name: 'Taro Yamada' }))).toEqual([])
+      expect(kinds(obj({ name: '設定' }))).toEqual([])
+      expect(kinds(obj({ name: 'ユーザー' }))).toEqual([])
+      expect(kinds(obj({ filename: '田中' }))).toEqual([])
+    })
+
+    test('zip の値がファイル名・郵便番号の形でないものは検出しない', () => {
+      expect(kinds(obj({ zip: 'archive.zip' }))).toEqual([])
+      expect(kinds(obj({ zip: '12345' }))).toEqual([])
+      expect(kinds(obj({ unzip: '100-0001' }))).toEqual([])
+    })
+
+    test('ラベルの無い日付・作成日時は生年月日にしない', () => {
+      expect(kinds(obj({ created_at: '2024-04-01' }))).toEqual([])
+      expect(kinds(obj({ date: '1990-04-01' }))).toEqual([])
+    })
+
+    test('package.json のようなファイルには反応しない', () => {
+      const pkg = JSON.stringify(
+        { name: '@fuseji/core', version: '0.1.0', main: 'index.js', scripts: { zip: 'zip -r out.zip .' } },
+        null,
+        2,
+      )
+      expect(kinds(pkg)).toEqual([])
+    })
+  })
+})
