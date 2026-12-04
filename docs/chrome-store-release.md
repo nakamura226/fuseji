@@ -1,12 +1,16 @@
 # Chrome ウェブストアへの提出手順
 
-提出はデベロッパー アカウントの持ち主が手で行います。このフォルダには提出に使う文書と画像があります。
+Chrome 拡張を Chrome ウェブストアに**限定公開**で出す手順です。提出はデベロッパー アカウントの持ち主が、ダッシュボードで手作業で行います。
+
+提出に使うものは `packages/chrome/store/` にあります。
 
 | ファイル | 内容 |
 | --- | --- |
 | `listing.md` | 掲載情報（概要・詳細な説明・カテゴリ・審査用の回答） |
 | `privacy-policy.md` | プライバシーポリシー（公開 URL は下記） |
-| `assets/` | スクリーンショットとプロモーション タイル |
+| `assets/` | スクリーンショットとプロモーション タイル（`npm run store:assets --workspace @fuseji/chrome` で作り直せます） |
+
+提出の前に [手動確認チェックリスト](chrome-manual-test.md) を一通り済ませておきます。
 
 ## 1. 事前準備（初回だけ）
 
@@ -40,9 +44,9 @@ npm run zip --workspace @fuseji/chrome
 **ストアの掲載情報**
 - [ ] 説明：`listing.md` の「詳細な説明」
 - [ ] カテゴリ：仕事効率化 / 言語：日本語
-- [ ] ストアアイコン：`icons/128.png`
-- [ ] スクリーンショット：`assets/screenshot-1〜4`
-- [ ] プロモーション タイル（小）：`assets/promo-small.png`
+- [ ] ストアアイコン：`packages/chrome/icons/128.png`
+- [ ] スクリーンショット：`packages/chrome/store/assets/screenshot-1〜4`
+- [ ] プロモーション タイル（小）：`packages/chrome/store/assets/promo-small.png`
 - [ ] 公式 URL：なし／ホームページ URL：`https://github.com/nakamura226/fuseji`
 - [ ] サポート URL：`https://github.com/nakamura226/fuseji/issues`
 
@@ -54,7 +58,10 @@ npm run zip --workspace @fuseji/chrome
 - [ ] プライバシーポリシー URL：上記の公開 URL
 
 **配布**
-- [ ] 公開範囲：公開（最初は「限定公開」にしてリンクを知っている人だけで試す方法もあります）
+- [ ] 公開範囲：**限定公開（Unlisted）**
+  - ストアの検索や一覧には出ず、アイテムのページのリンクを知っている人だけがインストールできます
+  - 審査は「公開」と同じく行われるので、掲載情報・画像・プライバシーポリシーはすべて必要です
+  - あとで「公開」に切り替えるときは、ダッシュボードの「配布」で公開範囲を変えて保存するだけです（再審査が入ることがあります）
 - [ ] 地域：すべて（日本だけにしてもよい）
 
 ## 4. 審査に出す
@@ -64,5 +71,6 @@ npm run zip --workspace @fuseji/chrome
 
 ## 公開後
 
-- `packages/chrome/README.md` のインストール手順にストアのリンクを足す
+- 限定公開なので、ストアのアイテムのページの URL（`https://chromewebstore.google.com/detail/…`）を使ってもらう人に直接伝える
+- `packages/chrome/README.md` の「インストール」にストアのリンクを足す（コメントで場所を示してあります。リンクを載せると、README を見た人は誰でもインストールできます）
 - 不具合報告は GitHub Issues で受ける

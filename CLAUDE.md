@@ -30,8 +30,15 @@ packages/
     src/options/     設定画面
     scripts/         build.mjs（esbuild → dist/）、check-no-network.mjs（成果物に通信が無いことの検査）
     test/            Playwright（拡張を読み込んだ Chromium。3 サイトへのリクエストはテストページで応答）
-    store/           ストア提出用の掲載情報・プライバシーポリシー・画像（assets/）と提出手順（README.md）
+    store/           ストア提出用の掲載情報・プライバシーポリシー・画像（assets/）
+docs/
+  detection.md         検出ルールの仕様（利用者向け。mod と拡張で共通）
+  development.md       開発者向け（構成・テスト・ローカルでの動かし方・core の API）
+  chrome-manual-test.md  実サイトでの手動確認チェックリスト
+  chrome-store-release.md  Chrome ウェブストアへの提出手順（限定公開）
 ```
+
+**ドキュメントの書き分け**：README（ルート＝Claude Code 版、`packages/chrome/README.md`＝Chrome 拡張版）は使う人向けにする。開発・テスト・リリースの手順や実装の説明は `docs/` に書き、README には載せない。検出ルールの詳細は `docs/detection.md` にだけ書き、README には種類の一覧とリンクだけを置く。
 
 検出ルールの追加・修正は `packages/core/src/detect.ts` で行う。`hooks/register.ts` や `packages/chrome` に判定ロジックを書かない。
 将来 mod を `packages/mod` に移す前提。`hooks/detect.ts` は相対パスで core を読むので、移すときはパスを直す。
@@ -53,9 +60,9 @@ packages/
 
 1. `packages/core/src/detect.ts` にルールを書く（`Kind`・`KINDS`・`LEVEL`・`DISPLAY`・`MASK_LABEL`・`RULES` のすべてに追加）
 2. `packages/core/test/detect.spec.ts` に陽性と陰性の両方のテストを書く。誤検知の修正なら、まずその誤検知を再現するテストを書いてから直す
-3. `README.md` と `packages/chrome/README.md` の「検出するもの」の表を更新する（ストア説明文 `packages/chrome/store/listing.md` も）
-4. 取りこぼしや誤検知の傾向が変わるなら「既知の限界」も更新する
-5. Chrome 拡張の設定画面と mod の `disable` は `KINDS` から自動で決まる。README の `disable` の一覧は手で直す
+3. `docs/detection.md` の条件の表を更新する。種類を足したときは、README 2 つの「検出するもの」の一覧とストア説明文 `packages/chrome/store/listing.md` も直す
+4. 取りこぼしや誤検知の傾向が変わるなら `docs/detection.md` の「検出の限界」も更新する
+5. Chrome 拡張の設定画面と mod の `disable` は `KINDS` から自動で決まる。ルートの README の「検出しない種類」の表は手で直す
 
 `KINDS` の並びは優先度（重なった検出は先のルールが勝つ）と質問文の並び順を兼ねている。
 
