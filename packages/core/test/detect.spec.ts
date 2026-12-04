@@ -438,9 +438,46 @@ describe('JSON', () => {
       })
     })
 
-    // 方針を相談中：引用符の無い数値（"mynumber": 123456789018）を伏せ字にすると
-    // [マイナンバー_1] が引用符なしで入り、JSON として読めなくなる
-    test.todo('引用符の無い数値を伏せ字にしても JSON として読める')
+    test('引用符の無い数値は、引用符付きのラベルにする（オブジェクトの値）', () => {
+      const text = '{"mynumber": 123456789018, "tel": 09012345678, "card":4111111111111111}'
+      const masked = mask(text, detect(text))
+      expect(masked).toBe('{"mynumber": "[マイナンバー_1]", "tel": "[電話番号_1]", "card":"[カード番号_1]"}')
+      expect(JSON.parse(masked)).toEqual({ mynumber: '[マイナンバー_1]', tel: '[電話番号_1]', card: '[カード番号_1]' })
+    })
+
+    test('引用符の無い数値は、引用符付きのラベルにする（配列の要素）', () => {
+      const text = '{"numbers": [123456789018, 4111111111111111, 123456789018], "count": 3}'
+      const masked = mask(text, detect(text))
+      expect(JSON.parse(masked)).toEqual({
+        numbers: ['[マイナンバー_1]', '[カード番号_1]', '[マイナンバー_1]'],
+        count: 3,
+      })
+    })
+
+    test('整形された JSON（改行・インデント付き）でも引用符を付ける', () => {
+      const text = '{\n  "ids": [\n    1,\n    123456789018\n  ],\n  "mynumber": 123456789018\n}'
+      const masked = mask(text, detect(text))
+      expect(JSON.parse(masked)).toEqual({ ids: [1, '[マイナンバー_1]'], mynumber: '[マイナンバー_1]' })
+    })
+
+    test('一部を残しても、残した数値はそのまま', () => {
+      const text = '{"mynumber": 123456789018, "card": 4111111111111111}'
+      expect(JSON.parse(mask(text, detect(text), new Set(['[カード番号_1]'])))).toEqual({
+        mynumber: '[マイナンバー_1]',
+        card: 4111111111111111,
+      })
+    })
+
+    test('JSON の値の位置でなければ引用符を付けない（CSV・文章・YAML）', () => {
+      const csv = 'id,mynumber,tel\n1,123456789018,09012345678'
+      expect(mask(csv, detect(csv))).toBe('id,mynumber,tel\n1,[マイナンバー_1],[電話番号_1]')
+      const prose = '電話: 09012345678, 携帯: 080-1111-2222。'
+      expect(mask(prose, detect(prose))).toBe('電話: [電話番号_1], 携帯: [電話番号_2]。')
+      const yaml = 'tel: 09012345678\nmynumber: 123456789018'
+      expect(mask(yaml, detect(yaml))).toBe('tel: [電話番号_1]\nmynumber: [マイナンバー_1]')
+      const text = '配列 [123456789018 と 09012345678] の話'
+      expect(mask(text, detect(text))).toBe('配列 [[マイナンバー_1] と [電話番号_1]] の話')
+    })
   })
 
   describe('陰性', () => {

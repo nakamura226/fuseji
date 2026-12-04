@@ -627,10 +627,64 @@ export function mask(
   let pos = 0
   for (const f of label(findings)) {
     if (keep.has(f.label)) continue
-    out += text.slice(pos, f.start) + f.label
+    // JSON の引用符の無い値（数値）なら、引用符付きにして JSON として読めるままにする
+    const replacement = isBareJsonValue(text, f.start, f.end) ? `"${f.label}"` : f.label
+    out += text.slice(pos, f.start) + replacement
     pos = f.end
   }
   return out + text.slice(pos)
+}
+
+const isSpace = (c: string | undefined) => c === ' ' || c === '\t' || c === '\n' || c === '\r'
+
+/** 位置 i から前へ空白を飛ばした位置 */
+function skipSpaceBack(text: string, i: number): number {
+  while (i > 0 && isSpace(text[i - 1])) i--
+  return i
+}
+
+/** JSON の配列の中か：直前を `,` で区切られた値（数値・文字列・true/false/null）を遡って `[` に着けば真 */
+function insideJsonArray(text: string, i: number): boolean {
+  const limit = Math.max(0, i - 10_000)
+  for (;;) {
+    i = skipSpaceBack(text, i)
+    if (i <= limit) return false
+    const c = text[i - 1]
+    if (c === '[') return true
+    if (c !== ',') return false
+    i = skipSpaceBack(text, i - 1)
+    if (text[i - 1] === '"') {
+      // 文字列の値：同じ行の中で、エスケープされていない開き引用符まで戻る
+      let j = i - 2
+      while (j >= limit && !(text[j] === '"' && text[j - 1] !== '\\')) {
+        if (text[j] === '\n') return false
+        j--
+      }
+      if (j < limit) return false
+      i = j
+    } else {
+      const start = i
+      while (i > limit && /[0-9A-Za-z.+-]/.test(text[i - 1]!)) i--
+      const token = text.slice(i, start)
+      if (!/^(?:-?\d[\d.eE+-]*|true|false|null)$/.test(token)) return false
+    }
+  }
+}
+
+/**
+ * [start, end) が JSON の引用符の無い値の位置か。
+ * 直後（空白を除く）が `,` `}` `]` のいずれかで、直前が `"key":`（キーは引用符付き）か、配列の要素であること。
+ * CSV（`1,123456789018,…`）・文章（`電話: 090…`）・YAML（`tel: 090…`）には当たらない。
+ */
+export function isBareJsonValue(text: string, start: number, end: number): boolean {
+  let j = end
+  while (j < text.length && isSpace(text[j])) j++
+  if (j >= text.length || !',}]'.includes(text[j]!)) return false
+  const i = skipSpaceBack(text, start)
+  const before = text[i - 1]
+  if (before === ':') return text[skipSpaceBack(text, i - 1) - 1] === '"'
+  if (before === '[' || before === ',') return insideJsonArray(text, start)
+  return false
 }
 
 /**

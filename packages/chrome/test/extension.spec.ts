@@ -343,13 +343,22 @@ test.describe('JSON', () => {
       null,
       2,
     )
+      // 引用符の無い数値（オブジェクトの値と配列の要素）も入れる
+      .replace('"zip": "100-0001"', '"zip": "100-0001",\n    "mynumber": 123456789018,\n    "cards": [4111111111111111, 1]')
     await paste(page, '#ta', json)
     await (await Dialog.wait(page)).click('mask')
     await dialogGone(page)
     const v = await value.ta(page)
     expect(v).not.toContain('acme')
     expect(JSON.parse(v)).toEqual([
-      { 氏名: '[氏名_1]', tel: '[電話番号_1]', email: '[メール_1]', zip: '[郵便番号_1]' },
+      {
+        氏名: '[氏名_1]',
+        tel: '[電話番号_1]',
+        email: '[メール_1]',
+        zip: '[郵便番号_1]',
+        mynumber: '[マイナンバー_1]',
+        cards: ['[カード番号_1]', 1],
+      },
       { name: '[氏名_2]', tel: '[電話番号_2]', email: '[メール_2]', birthday: '[生年月日_1]' },
     ])
   })
