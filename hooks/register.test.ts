@@ -10,23 +10,36 @@ type On = Parameters<TestBody>[1]
 /** 人がプロンプト欄で Enter を押して送った入力 */
 const typed = (text: string) => ({ text, wait: false, origin: { kind: 'composer' as const } })
 
+type Asked = { question: string; options: string[]; multiSelect: boolean; header: string }
+
 /**
  * エンジンの代わりをするフックを並べる。
- * - AskUserQuestion には `answer` で答える（関数なら呼んで、例外ならダイアログを閉じた扱い）
+ * - AskUserQuestion には `answer` で答える。配列なら質問のたびに先頭から順に答える
+ *   （関数なら呼んで、例外ならダイアログを閉じた扱い）
  * - prompt.submit の最下層で、実際に送られた本文を `entered` に記録する
  * - 設定ファイルは `userFile` があればその内容を返す（Error なら確認自体が失敗する）
  */
 function engine(
   on: On,
-  answer: string | (() => never),
+  answer: string | readonly (string | (() => never))[] | (() => never),
   userFile?: string | Error,
-): { entered: string[]; asked: string[] } {
+): { entered: string[]; asked: string[]; asks: Asked[] } {
   const entered: string[] = []
   const asked: string[] = []
+  const asks: Asked[] = []
+  const answers = Array.isArray(answer) ? [...answer] : [answer]
   on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
-    asked.push(e.questions[0]!.question)
-    if (typeof answer === 'function') return { deny: 'dismissed' }
-    return { result: { answers: { [e.questions[0]!.question]: answer } } } as never
+    const q = e.questions[0]!
+    asked.push(q.question)
+    asks.push({
+      question: q.question,
+      options: q.options.map((o: { label: string }) => o.label),
+      multiSelect: q.multiSelect,
+      header: q.header,
+    })
+    const a = Array.isArray(answer) ? answers.shift() : answer
+    if (a === undefined || typeof a === 'function') return { deny: 'dismissed' }
+    return { result: { answers: { [q.question]: a } } } as never
   })
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/me' : undefined }) as never)
   on('fs.exists', () => {
@@ -38,7 +51,7 @@ function engine(
     entered.push(e.text)
     return { text: e.text }
   })
-  return { entered, asked }
+  return { entered, asked, asks }
 }
 
 describe('検出なし', () => {
@@ -151,5 +164,72 @@ describe('バイパスと許可リスト', () => {
     const { asked } = engine(on, 'キャンセル', '{ not json')
     expect(await $.prompt.submit(typed(PII))).toEqual({ drop: DROP })
     expect(asked.length).toBe(1)
+  })
+})
+
+describe('種類を選んでマスク', () => {
+  const PICK = '選ばなかった種類はそのまま送信します。どの種類をマスクしますか?'
+
+  test('検出が 2 種類以上なら 1 問目に「種類を選んでマスク」が出る', async ($, on) => {
+    const { asks } = engine(on, 'キャンセル')
+    await $.prompt.submit(typed(PII))
+    expect(asks[0]!.options).toEqual(['マスクして送信', '種類を選んでマスク', 'そのまま送信', 'キャンセル'])
+  })
+
+  test('検出が 1 種類なら出さない', async ($, on) => {
+    const { asks } = engine(on, 'キャンセル')
+    await $.prompt.submit(typed('連絡先は 090-1234-5678 と 03-1234-5678 です'))
+    expect(asks[0]!.options).toEqual(['マスクして送信', 'そのまま送信', 'キャンセル'])
+  })
+
+  test('2 問目は複数選択で、選んだ種類だけマスクする（番号は全体で振る）', async ($, on) => {
+    const { asks, entered } = engine(on, ['種類を選んでマスク', '電話番号1件, 人名（推定）1件'])
+    await $.prompt.submit(typed(PII))
+    expect(asks[1]).toEqual({
+      question: PICK,
+      options: ['電話番号1件', 'メール1件', '人名（推定）1件'],
+      multiSelect: true,
+      header: '個人情報',
+    })
+    expect(entered).toEqual(['[氏名_1]様の電話は[電話番号_1]、メールは taro@acme.co.jp です'])
+  })
+
+  test('2 問目の質問文・選択肢にも元の値を出さない', async ($, on) => {
+    const { asks } = engine(on, ['種類を選んでマスク', 'キャンセル'])
+    await $.prompt.submit(typed(PII))
+    const shown = JSON.stringify(asks)
+    expect(shown.includes('090')).toBe(false)
+    expect(shown.includes('acme')).toBe(false)
+    expect(shown.includes('田中')).toBe(false)
+  })
+
+  test('5 種類以上なら機密情報を 1 つにまとめ、それでも多ければ最後にまとめる', async ($, on) => {
+    const text =
+      '番号 123456789018、カード 4111 1111 1111 1111、田中様 090-1234-5678 taro@acme.co.jp 〒100-0001 生年月日：1990/04/01'
+    const { asks, entered } = engine(on, ['種類を選んでマスク', '機密情報（マイナンバー1件・クレジットカード番号1件）'])
+    await $.prompt.submit(typed(text))
+    expect(asks[1]!.options).toEqual([
+      '機密情報（マイナンバー1件・クレジットカード番号1件）',
+      '電話番号1件',
+      '郵便番号1件',
+      'メール1件・生年月日1件・人名（推定）1件',
+    ])
+    expect(entered).toEqual([
+      '番号 [マイナンバー_1]、カード [カード番号_1]、田中様 090-1234-5678 taro@acme.co.jp 〒100-0001 生年月日：1990/04/01',
+    ])
+  })
+
+  test('2 問目を閉じた・選択肢に無い答え（Other）は止める', async ($, on) => {
+    const closed = engine(on, ['種類を選んでマスク', () => {
+      throw new Error('dismissed')
+    }])
+    expect(await $.prompt.submit(typed(PII))).toEqual({ drop: DROP })
+    expect(closed.entered).toEqual([])
+  })
+
+  test('2 問目に Other で自由入力されたら止める', async ($, on) => {
+    const { entered } = engine(on, ['種類を選んでマスク', 'メールだけ'])
+    expect(await $.prompt.submit(typed(PII))).toEqual({ drop: DROP })
+    expect(entered).toEqual([])
   })
 })

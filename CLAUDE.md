@@ -14,6 +14,7 @@ mod の API（`$`、イベント、テストキット）は Claude Code 組み�
 hooks/
   register.ts        mod 本体（prompt.submit フック）。薄く保つ
   register.test.ts   mod のテスト（ダイアログの各選択肢・キャンセル・fail-closed）
+  choices.ts         「種類を選んでマスク」の 2 問目の選択肢（4 つまでにまとめる）。純粋関数
   detect.ts          packages/core/src/detect.ts の再エクスポートだけ
 .claude-plugin/
   plugin.json        マニフェスト（userConfig の allowlist を含む）
@@ -64,6 +65,7 @@ packages/
 - テストキットの `$.prompt.submit` は `origin` と `wait` を含む完全な入力を要求する。`register.test.ts` の `typed()` を使う。フック側では `e.origin` が無い場合にも備える（`e.origin?.kind`）。
 - テストで同じイベントに `on(...)` を 2 回登録するとモジュールが読み込まれない。エンジン役のフックは `register.test.ts` の `engine()` にまとめてある。
 - `test(name, options, body)` の options は第 2 引数（第 3 引数ではない）。
+- `$.ui.ask` の選択肢は 2〜4 個。`multiSelect: true` の答えはラベルのカンマ区切りで返るので、選択肢のラベルに ASCII のカンマを入れない。選択肢に無い答え（Other）は止める。
 - Chrome 拡張のテストは `context.route` で 3 サイトをテストページに差し替える。`chrome-extension://` は route しない（設定画面の JS/CSS まで 404 になる）。
 - 拡張の ID はパッケージ化されていない拡張のフォルダの絶対パスから決まる（`test/helpers.ts` の `extensionId()`）。
 - `document.execCommand('insertText')` は `beforeinput` を出さない。ProseMirror・Quill には合成 paste を送り直すのが確実で、textarea は合成 paste では入らない（既定動作が無い）ので execCommand を使う。
