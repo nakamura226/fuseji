@@ -1,19 +1,24 @@
 import type { EngineInterface, Register } from 'claude-code'
 
+import { kindChoices, parseKindAnswer } from './choices'
 import {
   type Kind,
   KINDS,
   buildAllowlist,
+  countByKind,
   detect,
   hasStrong,
+  label,
   mask,
   stripBypass,
   summarize,
 } from './detect'
 
 export const CHOICE_MASK = 'マスクして送信'
+export const CHOICE_PICK = '種類を選んでマスク'
 export const CHOICE_SEND = 'そのまま送信'
 export const CHOICE_CANCEL = 'キャンセル'
+export const PICK_QUESTION = '選ばなかった種類はそのまま送信します。どの種類をマスクしますか?'
 export const DROP_REASON = '個人情報の可能性があるため送信を止めました'
 
 /** 人が打ったのではない（自動で届く）プロンプトは検査しない。誰も答えられず止まってしまうため */
@@ -74,11 +79,17 @@ export const register: Register = (on, options) => {
 
     const question = `送信前の確認：${summarize(findings)}が含まれている可能性があります。どうしますか?`
 
+    // 検出が 2 種類以上のときだけ「種類を選んでマスク」を出す（1 種類なら「マスクして送信」と同じ）
+    const pickable = countByKind(findings).size >= 2
+    const header = hasStrong(findings) ? '機密情報' : '個人情報'
+
     let answer: string
     try {
       answer = await $.ui.ask(question, {
-        options: [CHOICE_MASK, CHOICE_SEND, CHOICE_CANCEL],
-        header: hasStrong(findings) ? '機密情報' : '個人情報',
+        options: pickable
+          ? [CHOICE_MASK, CHOICE_PICK, CHOICE_SEND, CHOICE_CANCEL]
+          : [CHOICE_MASK, CHOICE_SEND, CHOICE_CANCEL],
+        header,
       })
     } catch {
       // ダイアログを閉じた、または claude -p などで誰も答えられない
@@ -87,7 +98,26 @@ export const register: Register = (on, options) => {
 
     if (answer === CHOICE_MASK) return next({ ...e, text: mask(e.text, findings) })
     if (answer === CHOICE_SEND) return next(e)
-    // キャンセル、または「Other」に何か打たれた
-    return { drop: DROP_REASON }
+    if (answer !== CHOICE_PICK || !pickable) {
+      // キャンセル、または「Other」に何か打たれた
+      return { drop: DROP_REASON }
+    }
+
+    // 2 問目：マスクする種類を選ぶ（複数選択）
+    const choices = kindChoices(findings)
+    let picked: Set<Kind> | null
+    try {
+      picked = parseKindAnswer(
+        await $.ui.ask(PICK_QUESTION, { options: choices.map(c => c.label), header, multiSelect: true }),
+        choices,
+      )
+    } catch {
+      return { drop: DROP_REASON }
+    }
+    if (picked === null) return { drop: DROP_REASON }
+    const masked = picked
+    // 選ばなかった種類のラベルは残す（番号は全体で振ったものを保つ）
+    const keep = new Set(label(findings).filter(f => !masked.has(f.kind)).map(f => f.label))
+    return next({ ...e, text: mask(e.text, findings, keep) })
   }).catch(($, e, next) => (next.called ? next(e) : { drop: DROP_REASON }))
 }
