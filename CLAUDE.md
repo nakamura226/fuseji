@@ -36,7 +36,13 @@ docs/
   development.md       開発者向け（構成・テスト・ローカルでの動かし方・core の API）
   chrome-manual-test.md  実サイトでの手動確認チェックリスト
   chrome-store-release.md  Chrome ウェブストアへの提出手順（限定公開）
-  install-chrome.md    利用者向け：GitHub のリリースの zip から Chrome 拡張を入れる手順（図は images/。npm run store:assets で作り直す）
+  install-chrome.md    配布ページへの案内だけ（手順の本文は site/index.html にある）
+  images/              配布ページのインストール手順の図（npm run store:assets で作り直す）
+site/
+  index.html, style.css  Chrome 拡張の配布ページ（GitHub Pages：https://nakamura226.github.io/fuseji/）。スクリプト・外部の読み込みなし
+  build.mjs            _site/ に組み立てる（版の番号を入れ、画像を store/assets・docs/images・icons から写し、外部の読み込みが無いか検査）
+  og.png               OG 画像（npm run store:assets で作り直す）
+.github/workflows/pages.yml  配布ページのデプロイ（actions/deploy-pages）
 ```
 
 **ドキュメントの書き分け**：README（ルート＝Claude Code 版、`packages/chrome/README.md`＝Chrome 拡張版）は使う人向けにする。開発・テスト・リリースの手順や実装の説明は `docs/` に書き、README には載せない。検出ルールの詳細は `docs/detection.md` にだけ書き、README には種類の一覧とリンクだけを置く。
@@ -46,7 +52,7 @@ docs/
 
 ## 守ること
 
-- **通信は一切しない。** 検出は正規表現・チェックサム・小さな辞書だけで行う。外部 API、`$.model`、ネットワークを使った判定を足さない。Chrome 拡張では `fetch`・`XMLHttpRequest`・外部スクリプト・`host_permissions`・background を足さない（`check-no-network.mjs` が落とす）。権限は `storage` だけ。
+- **通信は一切しない。** 検出は正規表現・チェックサム・小さな辞書だけで行う。外部 API、`$.model`、ネットワークを使った判定を足さない。Chrome 拡張では `fetch`・`XMLHttpRequest`・外部スクリプト・`host_permissions`・background を足さない（`check-no-network.mjs` が落とす）。権限は `storage` だけ。配布ページ（`site/`）にも外部のフォント・CDN・アクセス解析・スクリプトを足さない（`site/build.mjs` と CSP が落とす）。
 - **core は純粋に保つ。** `packages/core` から DOM・Chrome API・Node API・依存パッケージを使わない。
 - **元の値を表示しない。** ダイアログの質問文・`$.ui.log`・toast などに検出した値そのものを出さない。出すのは種類と件数だけ。Chrome 拡張のダイアログは `previews()`（伏せ字にした文脈）と `obscure()`（大半を伏せた形）だけを出す。`console` にも値を出さない。
 - **クリップボード由来の文字列は `textContent` で入れる。** ダイアログで `innerHTML` を使わない。ダイアログは closed Shadow DOM（テストは CDP の `pierce` で中を見る）。

@@ -35,7 +35,7 @@ npm test --workspace @fuseji/chrome
 npm run zip --workspace @fuseji/chrome
 ```
 
-`packages/chrome/fuseji-chrome-<version>.zip` ができます（ビルド → 通信チェック → zip）。バージョンは `packages/chrome/package.json` の `version` です。2 回目以降の提出では必ず上げてください（同じ版は受け付けられません）。
+`packages/chrome/fuseji-chrome-<version>.zip` ができます（ビルド → 通信チェック → zip）。ストアに出すのはこちらです（同時にできる `fuseji-chrome.zip` は、GitHub のリリースに添付する配布用で、中身は同じです）。バージョンは `packages/chrome/package.json` の `version` です。2 回目以降の提出では必ず上げてください（同じ版は受け付けられません）。
 
 ## 3. ダッシュボードで入力する
 

@@ -9,7 +9,7 @@
     "build": "node scripts/build.mjs",
     "build:fixtures": "node scripts/build-fixtures.mjs",
     "check:no-network": "node scripts/check-no-network.mjs",
-    "zip": "node scripts/build.mjs && node scripts/check-no-network.mjs && rm -f fuseji-chrome-*.zip && cd dist && zip -qrX ../fuseji-chrome-$npm_package_version.zip . -x '.*'",
+    "zip": "node scripts/build.mjs && node scripts/check-no-network.mjs && rm -f fuseji-chrome.zip fuseji-chrome-*.zip && cd dist && zip -qrX ../fuseji-chrome-$npm_package_version.zip . -x '.*' && cp ../fuseji-chrome-$npm_package_version.zip ../fuseji-chrome.zip",
     "typecheck": "tsc --noEmit -p .",
     "test": "node scripts/build.mjs && node scripts/check-no-network.mjs && node scripts/build-fixtures.mjs && playwright test --trace off",
     "store:assets": "node scripts/build.mjs && node scripts/build-fixtures.mjs && playwright test -c playwright.store.config.ts"

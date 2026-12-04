@@ -11,7 +11,7 @@ claude.ai・chatgpt.com・gemini.google.com はログインが必要なので、
 
 ## インストール
 
-- [ ] リリースに添付する zip を [インストール手順](install-chrome.md) のとおりに展開・読み込みして、エラーなく入る
+- [ ] リリースに添付する zip を [配布ページのインストール手順](https://nakamura226.github.io/fuseji/#install) のとおりに展開・読み込みして、エラーなく入る
 
 ## 各サイトで
 
