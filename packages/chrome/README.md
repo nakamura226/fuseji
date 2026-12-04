@@ -178,14 +178,15 @@ packages/chrome/
   scripts/build.mjs       dist/ へのビルド（esbuild）
   scripts/check-no-network.mjs  成果物に通信が無いことの検査
   test/                   Playwright のテスト（拡張を読み込んだ Chromium で実行）
-  store/                  Chrome ウェブストア用の文書の下書き
+  store/                  Chrome ウェブストア用の文書・画像と提出手順（store/README.md）
 ```
 
 ```bash
 npm run build --workspace @fuseji/chrome      # dist/ にビルド
 npm test --workspace @fuseji/chrome           # ビルド → 通信チェック → Playwright
 npm run typecheck --workspace @fuseji/chrome
-npm run zip --workspace @fuseji/chrome        # ストア提出用の zip
+npm run zip --workspace @fuseji/chrome        # ストア提出用の zip（fuseji-chrome-<version>.zip）
+npm run store:assets --workspace @fuseji/chrome  # ストア用のスクリーンショット・タイルを store/assets/ に作る
 ```
 
 Playwright のテストは、拡張を読み込んだ Chromium で、claude.ai・chatgpt.com・gemini.google.com へのリクエストをすべてテストページで応答して行います（実サイトには接続しません）。
