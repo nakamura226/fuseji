@@ -36,6 +36,7 @@ docs/
   development.md       開発者向け（構成・テスト・ローカルでの動かし方・core の API）
   chrome-manual-test.md  実サイトでの手動確認チェックリスト
   chrome-store-release.md  Chrome ウェブストアへの提出手順（限定公開）
+  install-chrome.md    利用者向け：GitHub のリリースの zip から Chrome 拡張を入れる手順（図は images/。npm run store:assets で作り直す）
 ```
 
 **ドキュメントの書き分け**：README（ルート＝Claude Code 版、`packages/chrome/README.md`＝Chrome 拡張版）は使う人向けにする。開発・テスト・リリースの手順や実装の説明は `docs/` に書き、README には載せない。検出ルールの詳細は `docs/detection.md` にだけ書き、README には種類の一覧とリンクだけを置く。

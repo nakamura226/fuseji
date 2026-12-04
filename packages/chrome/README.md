@@ -49,36 +49,13 @@ JSON を貼ったときは、伏せ字にした結果もそのまま JSON とし
 ## インストール
 
 <!-- ストアで公開したら、ここにアイテムのページへのリンクを入れる -->
-Chrome ウェブストアでの公開を準備中です。それまでは、ソースから入れて使えます。
+Chrome ウェブストアでの公開は準備中です。それまでは、GitHub からダウンロードした zip ファイルで入れられます（5 分ほど）。
 
-### ソースから入れる
+1. [リリースのページ](https://github.com/nakamura226/fuseji/releases) から `fuseji-chrome-<版>.zip` をダウンロードして展開する
+2. Chrome で `chrome://extensions` を開き、右上の「デベロッパー モード」をオンにする
+3. 「パッケージ化されていない拡張機能を読み込む」で、展開したフォルダを選ぶ
 
-[Node.js](https://nodejs.org/) 22 以降が必要です。ターミナルで次を順に打ちます。
-
-```bash
-git clone https://github.com/nakamura226/fuseji.git
-```
-
-```bash
-cd fuseji
-```
-
-```bash
-npm ci
-```
-
-```bash
-npm run build --workspace @fuseji/chrome
-```
-
-続けて Chrome で：
-
-1. アドレスバーに `chrome://extensions` と入れて開く
-2. 右上の「デベロッパー モード」をオンにする
-3. 「パッケージ化されていない拡張機能を読み込む」を押し、`fuseji/packages/chrome/dist` フォルダを選ぶ
-4. claude.ai などをすでに開いていたら、そのタブを再読み込みする
-
-新しい版に更新するときは、`fuseji` フォルダで `git pull` してからもう一度 `npm ci` と `npm run build --workspace @fuseji/chrome` を打ち、`chrome://extensions` で fuseji の再読み込みボタン（↻）を押します。
+画面の図、更新のしかた、うまくいかないときの対処は **[インストール手順](../../docs/install-chrome.md)** にまとめています。
 
 ## 設定
 

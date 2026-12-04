@@ -9,6 +9,10 @@ claude.ai・chatgpt.com・gemini.google.com はログインが必要なので、
 山田様の電話は 090-1234-5678、メールは taro@acme.co.jp です
 ```
 
+## インストール
+
+- [ ] リリースに添付する zip を [インストール手順](install-chrome.md) のとおりに展開・読み込みして、エラーなく入る
+
 ## 各サイトで
 
 claude.ai・chatgpt.com・gemini.google.com のそれぞれで確認します。
