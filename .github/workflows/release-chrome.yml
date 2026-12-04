@@ -1,0 +1,63 @@
+# Chrome 拡張のリリースを作る。packages/chrome/package.json の version を上げて main にマージすると動く。
+# タグ chrome-v<版> がもうあれば何もしない（版を上げていない変更ではリリースしない）。
+# テストを通してから zip を作り、fuseji-chrome.zip（配布ページのボタン用）と fuseji-chrome-<版>.zip を添付する。
+# 手で動かすときは gh workflow run release-chrome.yml
+name: Release Chrome extension
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/chrome/package.json
+      - .github/workflows/release-chrome.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-chrome
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - id: ver
+        name: 版を読み、リリース済みか調べる
+        run: |
+          version=$(node -p "require('./packages/chrome/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=chrome-v$version" >> "$GITHUB_OUTPUT"
+          if gh release view "chrome-v$version" >/dev/null 2>&1; then
+            echo "chrome-v$version はリリース済み。何もしない"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.ver.outputs.skip != 'true'
+        run: npm ci
+      - if: steps.ver.outputs.skip != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.ver.outputs.skip != 'true'
+        run: npm test
+      - if: steps.ver.outputs.skip != 'true'
+        run: npm run zip --workspace @fuseji/chrome
+
+      - if: steps.ver.outputs.skip != 'true'
+        name: リリースを作る
+        run: |
+          v='${{ steps.ver.outputs.version }}'
+          gh release create "chrome-v$v" \
+            packages/chrome/fuseji-chrome.zip "packages/chrome/fuseji-chrome-$v.zip" \
+            --target "$GITHUB_SHA" \
+            --title "fuseji Chrome 拡張 $v" \
+            --latest \
+            --notes "配布ページ: https://nakamura226.github.io/fuseji/" \
+            --generate-notes

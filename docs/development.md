@@ -170,35 +170,25 @@ python3 -m http.server 8765 --bind 127.0.0.1 -d _site
 
 ## Chrome 拡張の新しい版を出す
 
-1. `packages/chrome/package.json` の `version` を上げる（manifest の版はビルド時にここから入る）
-2. テストを通し、zip を作る
+リリースは GitHub Actions（`.github/workflows/release-chrome.yml`）が作ります。`packages/chrome/package.json` の `version` が変わった状態で main にマージされると、テスト → zip → タグ `chrome-v<版>` のリリース作成（zip を 2 つ添付し、Latest にする）まで自動で行います。タグがもうある版では何もしません。
+
+1. `packages/chrome/package.json` の `version` を上げる（manifest の版はビルド時にここから入る）。`npm install --package-lock-only` で `package-lock.json` も合わせる
+2. 手元でテストを通す
 
    ```bash
    npm test
    ```
 
-   ```bash
-   npm run zip --workspace @fuseji/chrome
-   ```
-
-   `packages/chrome/` に 2 つできます。中身は同じです。
-
-   | ファイル | 使い道 |
-   | --- | --- |
-   | `fuseji-chrome.zip` | リリースに添付する（配布ページのボタンから落ちてくる） |
-   | `fuseji-chrome-<版>.zip` | Chrome ウェブストアに提出する（[提出手順](chrome-store-release.md)）。リリースにも添付しておく |
-
 3. 画面が変わったら画像を作り直す（`npm run store:assets --workspace @fuseji/chrome`）。配布ページの説明・手順も直す
-4. PR を main にマージする。マージすると配布ページが作り直され、版の表示が新しくなるので、**続けてすぐリリースを作る**
-5. タグ `chrome-v<版>` のリリースを作り、zip を 2 つとも添付する
+4. PR を main にマージする。配布ページの作り直し（Pages）とリリースの作成（Release Chrome extension）が両方動く
+5. Actions の「Release Chrome extension」が成功したことと、配布ページのボタンから落ちてくる zip が新しい版になっていることを確かめる（展開して `manifest.json` の `version` を見る）
+6. Chrome ウェブストアに出すときは、リリースに添付された `fuseji-chrome-<版>.zip` を使う（[提出手順](chrome-store-release.md)）
 
-   ```bash
-   gh release create chrome-v0.2.0 packages/chrome/fuseji-chrome.zip packages/chrome/fuseji-chrome-0.2.0.zip --title "fuseji Chrome 拡張 0.2.0" --notes-file <リリースノート>
-   ```
+テストが落ちるとリリースは作られません。直して main にマージし直すか、Actions の画面から「Re-run」してください（`gh workflow run release-chrome.yml` でも動きます）。
 
-6. 配布ページのボタンから落ちてくる zip が新しい版になっていることを確かめる（展開して `manifest.json` の `version` を見る）
+手元で zip を作るときは `npm run zip --workspace @fuseji/chrome` です。`packages/chrome/` に `fuseji-chrome.zip`（配布ページのボタン用）と `fuseji-chrome-<版>.zip`（ストア提出用）ができます。中身は同じです。
 
-リリースノートには、変更点と [配布ページ](https://nakamura226.github.io/fuseji/) へのリンクを書きます。
+リリースノートは、配布ページへのリンクと、前のリリースからマージされた PR の一覧（GitHub が自動で作る）になります。足したいことがあればリリースを作った後に編集してください。
 
 既存のリリースの zip を差し替えるときは `gh release upload chrome-v<版> packages/chrome/fuseji-chrome.zip --clobber` です。
 

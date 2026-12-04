@@ -44,6 +44,7 @@ site/
   og.png, demo.mp4, demo-poster.png, favicon-32.png, apple-touch-icon.png  生成物（npm run store:assets で作り直す。動画は ffmpeg が要る）
   mark.svg             ロゴマーク（ファビコン）。ナビの index.html にも同じ図をインラインで置いている
 .github/workflows/pages.yml  配布ページのデプロイ（actions/deploy-pages）
+.github/workflows/release-chrome.yml  packages/chrome の version を上げて main にマージすると、テスト → zip → chrome-v<版> のリリースを作る
 ```
 
 **ドキュメントの書き分け**：README（ルート＝Claude Code 版、`packages/chrome/README.md`＝Chrome 拡張版）は使う人向けにする。開発・テスト・リリースの手順や実装の説明は `docs/` に書き、README には載せない。検出ルールの詳細は `docs/detection.md` にだけ書き、README には種類の一覧とリンクだけを置く。
